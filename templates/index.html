@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card p-4 mb-4">
+            <h2 class="text-center mb-4">Welcome to Muoka Commerce</h2>
+            <p class="text-center">Leave a message in our guestbook!</p>
+            
+            <form method="POST" action="/">
+                <div class="mb-3">
+                    <label class="form-label">Your Name</label>
+                    <input type="text" name="name" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Your Message</label>
+                    <textarea name="message" class="form-control" rows="3" required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Submit Message</button>
+            </form>
+        </div>
+
+        <h3 class="mt-4 mb-3">Recent Messages</h3>
+{% if messages %}
+    {% for msg in messages %}
+        <div class="card mb-2 p-3 d-flex flex-row justify-content-between align-items-center">
+            <div>
+                <strong class="text-primary">{{ msg[1] }}</strong> 
+                <small class="text-muted">- {{ msg[3] }}</small> <!-- Timestamp -->
+                <p class="mb-0 mt-1">{{ msg[2] }}</p>
+            </div>
+            <a href="/delete/{{ msg[0] }}" class="btn btn-danger btn-sm ms-3">Delete</a>
+        </div>
+    {% endfor %}
+{% else %}
+    <p class="text-muted">No messages yet. Be the first!</p>
+{% endif %}
+<!-- Pagination Buttons -->
+<nav aria-label="Page navigation" class="mt-4">
+    <ul class="pagination justify-content-center">
+        {% if has_prev %}
+            <li class="page-item"><a class="page-link" href="/?page={{ page - 1 }}">Previous</a></li>
+        {% endif %}
+        
+        <li class="page-item disabled"><span class="page-link">Page {{ page }}</span></li>
+        
+        {% if has_next %}
+            <li class="page-item"><a class="page-link" href="/?page={{ page + 1 }}">Next</a></li>
+        {% endif %}
+    </ul>
+</nav>
+    </div>
+</div>
+{% endblock %}

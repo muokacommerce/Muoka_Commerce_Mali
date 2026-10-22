@@ -1,0 +1,220 @@
+import smtplib
+from email.mime.text import MIMEText
+from flask import Flask, render_template, request, redirect, session, url_for
+import sqlite3
+from datetime import datetime
+import os
+from werkzeug.utils import secure_filename
+
+app = Flask(__name__)
+# --- CLOUD STORAGE LOGIC ---
+# Render will set DATA_DIR to /var/data. Locally, it uses the current folder.
+DATA_DIR = os.environ.get('DATA_DIR', os.getcwd()) 
+os.makedirs(DATA_DIR, exist_ok=True)
+
+# Set upload folder to the persistent disk
+app.config['UPLOAD_FOLDER'] = os.path.join(DATA_DIR, 'uploads')
+os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+
+# Secure Secret Key
+app.secret_key = os.environ.get('SECRET_KEY', 'a-fallback-secret-key-for-local')
+
+# Database Connection Helper
+def get_db_connection():
+    db_path = os.path.join(DATA_DIR, 'database.db')
+    conn = sqlite3.connect(db_path)  # <--- CORRECT
+    return conn
+
+def init_db():
+    # USE THE NEW CONNECTION HELPER HERE
+    conn = get_db_connection()
+    conn.execute('CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, message TEXT, timestamp DATETIME)')
+    conn.execute('CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, content TEXT, timestamp DATETIME, image TEXT)')
+    conn.close()
+
+init_db()
+
+# --- GUESTBOOK ROUTES ---
+@app.route('/', methods=['GET', 'POST'])
+def home():
+    conn = get_db_connection()
+    if request.method == 'POST':
+        name = request.form['name']
+        message = request.form['message']
+        now = datetime.now().strftime("%Y-%m-%d %H:%M")
+        conn.execute('INSERT INTO messages (name, message, timestamp) VALUES (?, ?, ?)', (name, message, now))
+        conn.commit()
+        conn.close()
+        return redirect('/')
+    
+    # --- Pagination Logic ---
+    page = request.args.get('page', 1, type=int)
+    per_page = 5
+    offset = (page - 1) * per_page
+    
+    # Get only 5 messages for this page
+    cursor = conn.execute('SELECT * FROM messages ORDER BY id DESC LIMIT ? OFFSET ?', (per_page, offset))
+    messages = cursor.fetchall()
+    
+    # Check if there are more pages
+    total_messages = conn.execute('SELECT COUNT(*) FROM messages').fetchone()[0]
+    has_next = (offset + per_page) < total_messages
+    has_prev = page > 1
+    
+    conn.close()
+    return render_template('index.html', messages=messages, page=page, has_next=has_next, has_prev=has_prev)
+
+
+@app.route('/delete/<int:id>')
+def delete(id):
+    conn = get_db_connection()
+    conn.execute('DELETE FROM messages WHERE id = ?', (id,))
+    conn.commit()
+    conn.close()
+    return redirect('/')
+
+# --- BLOG ROUTES ---
+@app.route('/blog')
+def blog():
+    conn = get_db_connection()
+    
+    # Get the search query from the URL (if it exists)
+    search_query = request.args.get('search', '')
+    
+    if search_query:
+        # Search in title OR content using SQL LIKE
+        search_term = f"%{search_query}%"
+        cursor = conn.execute('SELECT * FROM posts WHERE title LIKE ? OR content LIKE ? ORDER BY id DESC', (search_term, search_term))
+    else:
+        # Normal view
+        cursor = conn.execute('SELECT * FROM posts ORDER BY id DESC')
+        
+    posts = cursor.fetchall()
+    conn.close()
+    return render_template('blog.html', posts=posts, search_query=search_query)
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    conn = get_db_connection()
+    if request.method == 'POST':
+        if request.form['password'] == 'MuokaCommercePro1': # Change this password!
+            session['logged_in'] = True
+            return redirect('/blog')
+    return render_template('login.html')
+
+@app.route('/logout')
+def logout():
+    session.pop('logged_in', None)
+    return redirect('/blog')
+
+@app.route('/new_post', methods=['GET', 'POST'])
+def new_post():
+    if not session.get('logged_in'):
+        return redirect('/login')
+        
+    if request.method == 'POST':
+        title = request.form['title']
+        content = request.form['content']
+        now = datetime.now().strftime("%Y-%m-%d %H:%M")
+        
+        # Handle the image file
+        image_filename = None
+        if 'image' in request.files:
+            file = request.files['image']
+            if file.filename != '':
+                filename = secure_filename(file.filename)
+                file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+                image_filename = filename
+        conn = get_db_connection()
+        conn.execute('INSERT INTO posts (title, content, timestamp, image) VALUES (?, ?, ?, ?)', 
+                     (title, content, now, image_filename))
+        conn.commit()
+        conn.close()
+        return redirect('/blog')
+        
+    return render_template('new_post.html')
+
+
+@app.route('/edit_post/<int:id>', methods=['GET', 'POST'])
+def edit_post(id):
+    if not session.get('logged_in'):
+        return redirect('/login')
+        
+    conn = get_db_connection()
+    
+    if request.method == 'POST':
+        title = request.form['title']
+        content = request.form['content']
+        
+        # Check if a new image was uploaded
+        if 'image' in request.files:
+            file = request.files['image']
+            if file.filename != '':
+                filename = secure_filename(file.filename)
+                file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+                # Update title, content, and image
+                conn.execute('UPDATE posts SET title = ?, content = ?, image = ? WHERE id = ?', (title, content, filename, id))
+            else:
+                # Update title and content (no new image uploaded)
+                conn.execute('UPDATE posts SET title = ?, content = ? WHERE id = ?', (title, content, id))
+                
+        conn.commit()
+        conn.close()
+        return redirect('/blog')
+        
+    # If GET request, fetch the post
+    post = conn.execute('SELECT * FROM posts WHERE id = ?', (id,)).fetchone()
+    conn.close()
+    return render_template('edit_post.html', post=post)
+
+@app.route('/delete_post/<int:id>')
+def delete_post(id):
+    if not session.get('logged_in'):
+        return redirect('/login')
+    conn = get_db_connection()
+    conn.execute('DELETE FROM posts WHERE id = ?', (id,))
+    conn.commit()
+    conn.close()
+    return redirect('/blog')
+
+# --- OTHER ROUTES ---
+@app.route('/about')
+def about():
+    return render_template('about.html')
+
+@app.route('/services')
+def services():
+    return render_template('services.html')
+
+@app.errorhandler(404)
+def page_not_found(e):
+    return render_template('404.html'), 404
+@app.route('/contact', methods=['GET', 'POST'])
+def contact():
+    if request.method == 'POST':
+        name = request.form['name']
+        email = request.form['email']
+        message = request.form['message']
+        
+        # Set up the email
+        sender_email = "muoka@muokacommercebiz.com" # Your Google Workspace email
+        app_password = os.environ.get('EMAIL_PASSWORD', '')         # PASTE YOUR PASSWORD HERE (remove space)
+        receiver_email = "muoka@muokacommercebiz.com"
+        
+        msg = MIMEText(f"Name: {name}\nEmail: {email}\n\nMessage:\n{message}")
+        msg['Subject'] = f"New Contact Form Message from {name}"
+        msg['From'] = sender_email
+        msg['To'] = receiver_email
+        
+        try:
+            # Connect to Google's SMTP server
+            with smtplib.SMTP_SSL('smtp.gmail.com', 465) as server:
+                server.login(sender_email, app_password)
+                server.send_message(msg)
+            return render_template('contact.html', success="Your message has been sent successfully!")
+        except Exception as e:
+            return render_template('contact.html', error=f"Failed to send message. Error: {e}")
+            
+    return render_template('contact.html')
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000)
