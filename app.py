@@ -266,14 +266,22 @@ def view_cart():
             if product:
                 item_total = product[3] * quantity
                 total_price += item_total
-                # Convert sqlite row to dict so we can add the quantity
-                product_dict = dict(product)
-                product_dict['quantity'] = quantity
-                product_dict['item_total'] = item_total
+                
+                # FIXED: Manually create the dictionary so Python doesn't crash
+                product_dict = {
+                    'id': product[0],
+                    'name': product[1],
+                    'description': product[2],
+                    'price': product[3],
+                    'image': product[4],
+                    'quantity': quantity,
+                    'item_total': item_total
+                }
                 cart_items.append(product_dict)
         conn.close()
         
     return render_template('cart.html', cart_items=cart_items, total_price=total_price)
+
 
 @app.route('/remove_from_cart/<int:id>')
 def remove_from_cart(id):
