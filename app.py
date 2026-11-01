@@ -30,6 +30,7 @@ def init_db():
     conn = get_db_connection()
     conn.execute('CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, message TEXT, timestamp DATETIME)')
     conn.execute('CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, content TEXT, timestamp DATETIME, image TEXT)')
+    conn.execute('CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, description TEXT, price REAL, image TEXT)')
     conn.close()
 
 init_db()
@@ -186,9 +187,46 @@ def about():
 def services():
     return render_template('services.html')
 
+# --- SHOP ROUTES ---
+@app.route('/shop')
+def shop():
+    conn = get_db_connection()
+    products = conn.execute('SELECT * FROM products ORDER BY id DESC').fetchall()
+    conn.close()
+    return render_template('shop.html', products=products)
+
+@app.route('/add_product', methods=['GET', 'POST'])
+def add_product():
+    if not session.get('logged_in'):
+        return redirect('/login')
+        
+    if request.method == 'POST':
+        name = request.form['name']
+        description = request.form['description']
+        price = request.form['price']
+        
+        # Handle Image Upload
+        image_filename = None
+        if 'image' in request.files:
+            file = request.files['image']
+            if file.filename != '':
+                filename = secure_filename(file.filename)
+                file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+                image_filename = filename
+                
+        conn = get_db_connection()
+        conn.execute('INSERT INTO products (name, description, price, image) VALUES (?, ?, ?, ?)', 
+                     (name, description, price, image_filename))
+        conn.commit()
+        conn.close()
+        return redirect('/shop')
+        
+    return render_template('add_product.html')
+
 @app.errorhandler(404)
 def page_not_found(e):
     return render_template('404.html'), 404
+
 @app.route('/contact', methods=['GET', 'POST'])
 def contact():
     if request.method == 'POST':
