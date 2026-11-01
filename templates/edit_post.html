@@ -20,7 +20,7 @@
     {% if post[4] %}
     <div class="mb-3">
         <p>Current Image:</p>
-        <img src="{{ url_for('static', filename='uploads/' + post[4]) }}" style="max-height: 150px;" class="mb-2 rounded">
+        <img src="{{ url_for('uploaded_file', filename=product[4]) }}" class="card-img-top" style="height: 200px; object-fit: cover;">
     </div>
     {% endif %}
     

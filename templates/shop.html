@@ -12,7 +12,7 @@
         <div class="col-md-4 mb-4">
             <div class="card h-100">
                 {% if product[4] %}
-                    <img src="{{ url_for('static', filename='uploads/' + product[4]) }}" class="card-img-top" style="height: 200px; object-fit: cover;">
+                    <img src="{{ url_for('uploaded_file', filename=product[4]) }}" class="card-img-top" style="height: 200px; object-fit: cover;">
                 {% else %}
                     <div class="bg-secondary text-white text-center py-5">No Image</div>
                 {% endif %}

@@ -1,6 +1,6 @@
 import smtplib
 from email.mime.text import MIMEText
-from flask import Flask, render_template, request, redirect, session, url_for
+from flask import Flask, render_template, request, redirect, session, url_for, send_from_directory
 import sqlite3
 from datetime import datetime
 import os
@@ -186,6 +186,10 @@ def about():
 @app.route('/services')
 def services():
     return render_template('services.html')
+
+@app.route('/uploads/<filename>')
+def uploaded_file(filename):
+    return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
 
 # --- SHOP ROUTES ---
 @app.route('/shop')
