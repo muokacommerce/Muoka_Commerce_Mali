@@ -232,6 +232,60 @@ def add_product():
         return redirect('/shop')
         
     return render_template('add_product.html')
+# --- CART ROUTES ---
+@app.route('/add_to_cart/<int:id>')
+def add_to_cart(id):
+    # Get the current cart from the session, or create an empty one
+    cart = session.get('cart', {})
+    
+    # Convert ID to string because session keys must be strings
+    product_id = str(id)
+    
+    # Add or increment the quantity
+    if product_id in cart:
+        cart[product_id] += 1
+    else:
+        cart[product_id] = 1
+        
+    session['cart'] = cart
+    session.modified = True # Crucial for Flask to recognize the dict changed
+    
+    # Redirect back to the shop (or later, a "Cart" page)
+    return redirect('/shop')
+
+@app.route('/cart')
+def view_cart():
+    cart = session.get('cart', {})
+    cart_items = []
+    total_price = 0.0
+    
+    if cart:
+        conn = get_db_connection()
+        for product_id, quantity in cart.items():
+            product = conn.execute('SELECT * FROM products WHERE id = ?', (product_id,)).fetchone()
+            if product:
+                item_total = product[3] * quantity
+                total_price += item_total
+                # Convert sqlite row to dict so we can add the quantity
+                product_dict = dict(product)
+                product_dict['quantity'] = quantity
+                product_dict['item_total'] = item_total
+                cart_items.append(product_dict)
+        conn.close()
+        
+    return render_template('cart.html', cart_items=cart_items, total_price=total_price)
+
+@app.route('/remove_from_cart/<int:id>')
+def remove_from_cart(id):
+    cart = session.get('cart', {})
+    product_id = str(id)
+    
+    if product_id in cart:
+        del cart[product_id]
+        session['cart'] = cart
+        session.modified = True
+        
+    return redirect('/cart')
 
 @app.errorhandler(404)
 def page_not_found(e):
