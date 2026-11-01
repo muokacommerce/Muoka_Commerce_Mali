@@ -16,6 +16,12 @@ os.makedirs(DATA_DIR, exist_ok=True)
 app.config['UPLOAD_FOLDER'] = os.path.join(DATA_DIR, 'uploads')
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
+# Ensure the upload directory exists and has write permissions
+os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+
+# This line tries to set read/write/execute permissions for the owner, and read/execute for others
+os.chmod(app.config['UPLOAD_FOLDER'], 0o755)
+
 # Secure Secret Key
 app.secret_key = os.environ.get('SECRET_KEY', 'a-fallback-secret-key-for-local')
 
