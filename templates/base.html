@@ -41,6 +41,9 @@
                     <a class="nav-link" href="/about">About</a>
                     <a class="nav-link" href="/services">Services</a>
                     <a class="nav-link" href="/shop">Shop</a>
+                  {% if session.get('logged_in') %}
+                    <a class="nav-link text-warning" href="/admin/orders">Admin Orders</a>
+                  {% endif %}
                     <a class="nav-link" href="/cart">Cart 🛒</a>
                 </div>
             </div>
