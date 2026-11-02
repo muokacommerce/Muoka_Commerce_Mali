@@ -357,7 +357,6 @@ def checkout():
                 })
 
             checkout_session = stripe.checkout.Session.create(
-                payment_method_types=['card'],
                 line_items=line_items,
                 mode='payment',
                 success_url=url_for('checkout_success', _external=True) + f'?order_id={order_id}',
