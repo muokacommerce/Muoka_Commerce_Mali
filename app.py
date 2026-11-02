@@ -34,14 +34,22 @@ def get_db_connection():
     return conn
 
 def init_db():
-    # USE THE NEW CONNECTION HELPER HERE
     conn = get_db_connection()
     conn.execute('CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, message TEXT, timestamp DATETIME)')
     conn.execute('CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, content TEXT, timestamp DATETIME, image TEXT)')
     conn.execute('CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, description TEXT, price REAL, image TEXT)')
     conn.execute('CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT, address TEXT, total REAL, timestamp DATETIME)')
     conn.execute('CREATE TABLE IF NOT EXISTS order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER, product_id INTEGER, quantity INTEGER, price REAL)')
-    conn.execute('CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT, address TEXT, total REAL, timestamp DATETIME, status TEXT DEFAULT "Pending")')   
+    
+    # --- NEW MIGRATION CODE ---
+    try:
+        conn.execute('ALTER TABLE orders ADD COLUMN status TEXT DEFAULT "Pending"')
+        print("Successfully added 'status' column to orders table.")
+    except sqlite3.OperationalError:
+        # If the column already exists, this error is safe to ignore
+        pass
+         
+    conn.commit()
     conn.close()
 
 init_db()
