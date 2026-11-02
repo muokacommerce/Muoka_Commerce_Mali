@@ -1,3 +1,4 @@
+import stripe
 import smtplib
 from email.mime.text import MIMEText
 from flask import Flask, render_template, request, redirect, session, url_for, send_from_directory
@@ -11,6 +12,7 @@ app = Flask(__name__)
 # Render will set DATA_DIR to /var/data. Locally, it uses the current folder.
 DATA_DIR = os.environ.get('DATA_DIR', os.getcwd()) 
 os.makedirs(DATA_DIR, exist_ok=True)
+stripe.api_key = os.environ.get('STRIPE_SECRET_KEY')
 
 # Set upload folder to the persistent disk
 app.config['UPLOAD_FOLDER'] = os.path.join(DATA_DIR, 'uploads')
@@ -39,6 +41,7 @@ def init_db():
     conn.execute('CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, description TEXT, price REAL, image TEXT)')
     conn.execute('CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT, address TEXT, total REAL, timestamp DATETIME)')
     conn.execute('CREATE TABLE IF NOT EXISTS order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER, product_id INTEGER, quantity INTEGER, price REAL)')
+    conn.execute('CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT, address TEXT, total REAL, timestamp DATETIME, status TEXT DEFAULT "Pending")')   
     conn.close()
 
 init_db()
@@ -317,32 +320,53 @@ def checkout():
                 'id': product[0], 'name': product[1], 'price': product[3], 
                 'quantity': quantity, 'item_total': item_total
             })
-
-    if request.method == 'POST':
-        name = request.form['name']
-        email = request.form['email']
-        address = request.form['address']
-        now = datetime.now().strftime("%Y-%m-%d %H:%M")
-        
-        # 1. Save the main order
-        cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp) VALUES (?, ?, ?, ?, ?)', 
-                              (name, email, address, total_price, now))
-        order_id = cursor.lastrowid # Get the ID of the order we just created
-        
-        # 2. Save the items in that order
-        for item in cart_items:
-            conn.execute('INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)', 
-                         (order_id, item['id'], item['quantity'], item['price']))
-        
-        conn.commit()
-        conn.close()
-        
-        # 3. Clear the cart and show success page
-        session.pop('cart', None)
-        return render_template('success.html', name=name)
-        
+if request.method == 'POST':
+    name = request.form['name']
+    email = request.form['email']
+    address = request.form['address']
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    
+    # 1. Save the main order (Status is Pending)
+    cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status) VALUES (?, ?, ?, ?, ?, ?)', 
+                          (name, email, address, total_price, now, 'Pending'))
+    order_id = cursor.lastrowid 
+    
+    # 2. Save the items in that order
+    for item in cart_items:
+        conn.execute('INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)', 
+                     (order_id, item['id'], item['quantity'], item['price']))
+    conn.commit()
     conn.close()
-    return render_template('checkout.html', cart_items=cart_items, total_price=total_price)
+    
+    # 3. Create the Stripe Checkout Session
+    try:
+        # We pass the cart items to Stripe
+        line_items = []
+        for item in cart_items:
+            line_items.append({
+                'price_data': {
+                    'currency': 'usd',
+                    'product_data': {
+                        'name': item['name'],
+                    },
+                    'unit_amount': int(item['price'] * 100), # Stripe uses cents!
+                },
+                'quantity': item['quantity'],
+            })
+
+        checkout_session = stripe.checkout.Session.create(
+            payment_method_types=['card'],
+            line_items=line_items,
+            mode='payment',
+            success_url=url_for('checkout_success', _external=True) + f'?order_id={order_id}',
+            cancel_url=url_for('checkout_cancel', _external=True),
+        )
+        # Redirect the user to the Stripe payment page
+        return redirect(checkout_session.url, code=303)
+        
+    except Exception as e:
+        return str(e) # If something fails with Stripe, show the error
+
 # --- ADMIN ORDER MANAGEMENT ---
 @app.route('/admin/orders')
 def admin_orders():
@@ -380,6 +404,26 @@ def admin_orders():
         
     conn.close()
     return render_template('admin_orders.html', orders=orders_with_items)
+
+@app.route('/checkout/success')
+def checkout_success():
+    order_id = request.args.get('order_id')
+    
+    if order_id:
+        # Mark the order as Paid in the database
+        conn = get_db_connection()
+        conn.execute('UPDATE orders SET status = "Paid" WHERE id = ?', (order_id,))
+        conn.commit()
+        conn.close()
+        
+    # Clear the cart
+    session.pop('cart', None)
+    
+    return render_template('success.html', name="Valued Customer")
+
+@app.route('/checkout/cancel')
+def checkout_cancel():
+    return render_template('cancel.html')
 
 @app.errorhandler(404)
 def page_not_found(e):
