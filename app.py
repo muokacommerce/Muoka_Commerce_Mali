@@ -405,6 +405,7 @@ def admin_orders():
             'address': order[3],
             'total': order[4],
             'timestamp': order[5],
+            'status': order[6],
             'items': items_with_names
         })
         
