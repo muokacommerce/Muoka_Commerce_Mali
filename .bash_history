@@ -136,3 +136,83 @@ git push -u origin main
 exit
 source myenv/bin/activate
 nano ~/templates/base.html
+source ~/myenv/bin/activate
+ls
+nano ~/app.py
+nano ~/templates/shop.html
+nano ~/templates/add_product.html
+nano ~/templates/base.html
+git add .
+git commit -m "Added Phase 1: Product Catalog"
+git push origin main
+git add .
+git commit -m "Added Phase 1: Product Catalog"
+git push origin main
+import mongoose from 'mongoose';
+const ProductSchema = new mongoose.Schema({
+}, { timestamps: true });
+export default mongoose.models.Product || mongoose.model('Product', ProductSchema);
+import { NextResponse } from 'next/server';
+import connectMongo from '@/lib/mongodb'; // Your DB connection function
+import Product from '@/models/Product';
+export async function POST(request) {
+}mkdir -p models
+nano models/Product.jsmkdir -p models
+}mkdir -p models
+nano models/Product.js
+}mkdir -p models
+mkdir -p models
+nano models/Product.js
+mkdir -p app/api/products
+nano app/api/products/route.js
+mkdir -p lib
+nano lib/mongodb.js
+npm install mongoose
+pkg install mongoose
+apt install mongoose
+nano .env.local
+rm -rf models
+rm -rf lib
+rm -rf app
+nano ~/app.py
+nano ~/templates/shop.html
+nano ~/templates/blog.html
+nano ~/templates/edit_post.html
+git add .
+git commit -m "Fixed image serving route"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Fixed image upload permissions"
+git push origin main
+nano ~/app.py
+nano ~/templates/blog.html
+git add .
+git commit -m "Fixed blog template"
+git push origin main
+git add .
+git commit -m "Fixed blog template product variable"
+git push origin main
+nano ~/templates/blog.html
+git status
+git add .
+git commit -m "Fixed blog template product variable"
+git push origin main
+nano ~/templates/blog.html
+git add .
+git commit -m "Fixed blog template product variable"
+git push origin main
+nano ~/app.py
+nano ~/templates/cart.html
+nano ~/templates/shop.html
+nano ~/templates/base.html
+git add
+git add .
+git commit -m "Updated clean base layout"
+git push origin main
+nano .gitignore
+nano ~/app.py
+nano ~/templates/cart.html
+git add .
+git commit -m "Fixed dictionary access in cart template"
+git push origin main

@@ -37,6 +37,8 @@ def init_db():
     conn.execute('CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, message TEXT, timestamp DATETIME)')
     conn.execute('CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, content TEXT, timestamp DATETIME, image TEXT)')
     conn.execute('CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, description TEXT, price REAL, image TEXT)')
+    conn.execute('CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT, address TEXT, total REAL, timestamp DATETIME)')
+    conn.execute('CREATE TABLE IF NOT EXISTS order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER, product_id INTEGER, quantity INTEGER, price REAL)')
     conn.close()
 
 init_db()
@@ -294,6 +296,53 @@ def remove_from_cart(id):
         session.modified = True
         
     return redirect('/cart')
+# --- CHECKOUT ROUTES ---
+@app.route('/checkout', methods=['GET', 'POST'])
+def checkout():
+    cart = session.get('cart', {})
+    if not cart:
+        return redirect('/shop') # Can't checkout with an empty cart
+        
+    conn = get_db_connection()
+    cart_items = []
+    total_price = 0.0
+    
+    # Calculate total again for safety
+    for product_id, quantity in cart.items():
+        product = conn.execute('SELECT * FROM products WHERE id = ?', (product_id,)).fetchone()
+        if product:
+            item_total = product[3] * quantity
+            total_price += item_total
+            cart_items.append({
+                'id': product[0], 'name': product[1], 'price': product[3], 
+                'quantity': quantity, 'item_total': item_total
+            })
+
+    if request.method == 'POST':
+        name = request.form['name']
+        email = request.form['email']
+        address = request.form['address']
+        now = datetime.now().strftime("%Y-%m-%d %H:%M")
+        
+        # 1. Save the main order
+        cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp) VALUES (?, ?, ?, ?, ?)', 
+                              (name, email, address, total_price, now))
+        order_id = cursor.lastrowid # Get the ID of the order we just created
+        
+        # 2. Save the items in that order
+        for item in cart_items:
+            conn.execute('INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)', 
+                         (order_id, item['id'], item['quantity'], item['price']))
+        
+        conn.commit()
+        conn.close()
+        
+        # 3. Clear the cart and show success page
+        session.pop('cart', None)
+        return render_template('success.html', name=name)
+        
+    conn.close()
+    return render_template('checkout.html', cart_items=cart_items, total_price=total_price)
 
 @app.errorhandler(404)
 def page_not_found(e):
