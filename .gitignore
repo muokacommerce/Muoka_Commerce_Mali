@@ -1,5 +1,6 @@
-*.db
-*.sqlite
+.cache/
 myenv/
 __pycache__/
+*.db
+*.sqlite
 static/uploads/
