@@ -304,13 +304,12 @@ def remove_from_cart(id):
 def checkout():
     cart = session.get('cart', {})
     if not cart:
-        return redirect('/shop') # Can't checkout with an empty cart
+        return redirect('/shop')
         
     conn = get_db_connection()
     cart_items = []
     total_price = 0.0
     
-    # Calculate total again for safety
     for product_id, quantity in cart.items():
         product = conn.execute('SELECT * FROM products WHERE id = ?', (product_id,)).fetchone()
         if product:
@@ -320,52 +319,52 @@ def checkout():
                 'id': product[0], 'name': product[1], 'price': product[3], 
                 'quantity': quantity, 'item_total': item_total
             })
-if request.method == 'POST':
-    name = request.form['name']
-    email = request.form['email']
-    address = request.form['address']
-    now = datetime.now().strftime("%Y-%m-%d %H:%M")
-    
-    # 1. Save the main order (Status is Pending)
-    cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status) VALUES (?, ?, ?, ?, ?, ?)', 
-                          (name, email, address, total_price, now, 'Pending'))
-    order_id = cursor.lastrowid 
-    
-    # 2. Save the items in that order
-    for item in cart_items:
-        conn.execute('INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)', 
-                     (order_id, item['id'], item['quantity'], item['price']))
-    conn.commit()
-    conn.close()
-    
-    # 3. Create the Stripe Checkout Session
-    try:
-        # We pass the cart items to Stripe
-        line_items = []
-        for item in cart_items:
-            line_items.append({
-                'price_data': {
-                    'currency': 'usd',
-                    'product_data': {
-                        'name': item['name'],
-                    },
-                    'unit_amount': int(item['price'] * 100), # Stripe uses cents!
-                },
-                'quantity': item['quantity'],
-            })
 
-        checkout_session = stripe.checkout.Session.create(
-            payment_method_types=['card'],
-            line_items=line_items,
-            mode='payment',
-            success_url=url_for('checkout_success', _external=True) + f'?order_id={order_id}',
-            cancel_url=url_for('checkout_cancel', _external=True),
-        )
-        # Redirect the user to the Stripe payment page
-        return redirect(checkout_session.url, code=303)
+    if request.method == 'POST':
+        name = request.form['name']
+        email = request.form['email']
+        address = request.form['address']
+        now = datetime.now().strftime("%Y-%m-%d %H:%M")
         
-    except Exception as e:
-        return str(e) # If something fails with Stripe, show the error
+        cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status) VALUES (?, ?, ?, ?, ?, ?)', 
+                              (name, email, address, total_price, now, 'Pending'))
+        order_id = cursor.lastrowid 
+        
+        for item in cart_items:
+            conn.execute('INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)', 
+                         (order_id, item['id'], item['quantity'], item['price']))
+        conn.commit()
+        conn.close()
+        
+        try:
+            line_items = []
+            for item in cart_items:
+                line_items.append({
+                    'price_data': {
+                        'currency': 'usd',
+                        'product_data': {'name': item['name']},
+                        'unit_amount': int(item['price'] * 100),
+                    },
+                    'quantity': item['quantity'],
+                })
+
+            checkout_session = stripe.checkout.Session.create(
+                payment_method_types=['card'],
+                line_items=line_items,
+                mode='payment',
+                success_url=url_for('checkout_success', _external=True) + f'?order_id={order_id}',
+                cancel_url=url_for('checkout_cancel', _external=True),
+            )
+            # NOTE: This return MUST be indented inside the try block and inside the function
+            return redirect(checkout_session.url, code=303)
+            
+        except Exception as e:
+            return str(e)
+            
+    conn.close()
+    return render_template('checkout.html', cart_items=cart_items, total_price=total_price)
+
+      # If something fails with Stripe, show the error
 
 # --- ADMIN ORDER MANAGEMENT ---
 @app.route('/admin/orders')
