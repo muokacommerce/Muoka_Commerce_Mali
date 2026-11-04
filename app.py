@@ -66,6 +66,13 @@ def init_db():
     except sqlite3.OperationalError:
         # If the column already exists, this error is safe to ignore
         pass
+
+    # --- INVENTORY MIGRATION ---
+    try:
+        conn.execute('ALTER TABLE products ADD COLUMN stock INTEGER DEFAULT 10')
+        print("Successfully added 'stock' column to products table.")
+    except sqlite3.OperationalError:
+        pass
          
     conn.commit()
     conn.close()
@@ -245,6 +252,7 @@ def add_product():
         name = request.form['name']
         description = request.form['description']
         price = request.form['price']
+        stock = request.form.get('stock', 10) # Default to 10 if left blank
         
         # Handle Image Upload
         image_filename = None
@@ -256,8 +264,8 @@ def add_product():
                 image_filename = filename
                 
         conn = get_db_connection()
-        conn.execute('INSERT INTO products (name, description, price, image) VALUES (?, ?, ?, ?)', 
-                     (name, description, price, image_filename))
+        conn.execute('INSERT INTO products (name, description, price, image, stock) VALUES (?, ?, ?, ?, ?)', 
+                     (name, description, price, image_filename, stock))       
         conn.commit()
         conn.close()
         return redirect('/shop')
@@ -436,18 +444,24 @@ def checkout_success():
     
     if order_id:
         conn = get_db_connection()
-        # Mark the order as Paid
-        conn.execute('UPDATE orders SET status = "Paid" WHERE id = ?', (order_id,))
-        conn.commit()
         
-        # Fetch order details for the email
+        # 1. Mark the order as Paid
+        conn.execute('UPDATE orders SET status = "Paid" WHERE id = ?', (order_id,))
+        
+        # 2. Deduct stock
+        items_for_stock = conn.execute('SELECT product_id, quantity FROM order_items WHERE order_id = ?', (order_id,)).fetchall()
+        for item in items_for_stock:
+            conn.execute('UPDATE products SET stock = stock - ? WHERE id = ?', (item[1], item[0]))
+            
+        conn.commit() # Commit both changes together
+        
+        # 3. Fetch order details for the email
         order = conn.execute('SELECT * FROM orders WHERE id = ?', (order_id,)).fetchone()
         items = conn.execute('SELECT * FROM order_items WHERE order_id = ?', (order_id,)).fetchall()
         
-        # Build the email body
+        # 4. Build the email body
         email_body = f"Hello {order[1]},\n\nThank you for your order! Here is your receipt:\n\n"
         for item in items:
-            # We need the product name, so we join or do a quick lookup
             product = conn.execute('SELECT name FROM products WHERE id = ?', (item[2],)).fetchone()
             product_name = product[0] if product else "Product"
             email_body += f"- {item[3]}x {product_name}: ${item[4] * item[3]:.2f}\n"
@@ -456,7 +470,7 @@ def checkout_success():
         
         conn.close()
         
-        # Send the email
+        # 5. Send the email
         send_email(order[2], f"Your Muoka Commerce Receipt (Order #{order_id})", email_body)
         
     # Clear the cart
