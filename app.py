@@ -14,6 +14,24 @@ DATA_DIR = os.environ.get('DATA_DIR', os.getcwd())
 os.makedirs(DATA_DIR, exist_ok=True)
 stripe.api_key = os.environ.get('STRIPE_SECRET_KEY')
 
+def send_email(to_email, subject, body):
+    sender_email = "muoka@muokacommercebiz.com" 
+    app_password = os.environ.get('EMAIL_PASSWORD', '') 
+    
+    msg = MIMEText(body)
+    msg['Subject'] = subject
+    msg['From'] = sender_email
+    msg['To'] = to_email
+    
+    try:
+        with smtplib.SMTP_SSL('smtp.gmail.com', 465) as server:
+            server.login(sender_email, app_password)
+            server.send_message(msg)
+        return True
+    except Exception as e:
+        print(f"Email failed: {e}")
+        return False
+
 # Set upload folder to the persistent disk
 app.config['UPLOAD_FOLDER'] = os.path.join(DATA_DIR, 'uploads')
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
@@ -417,20 +435,51 @@ def checkout_success():
     order_id = request.args.get('order_id')
     
     if order_id:
-        # Mark the order as Paid in the database
         conn = get_db_connection()
+        # Mark the order as Paid
         conn.execute('UPDATE orders SET status = "Paid" WHERE id = ?', (order_id,))
         conn.commit()
+        
+        # Fetch order details for the email
+        order = conn.execute('SELECT * FROM orders WHERE id = ?', (order_id,)).fetchone()
+        items = conn.execute('SELECT * FROM order_items WHERE order_id = ?', (order_id,)).fetchall()
+        
+        # Build the email body
+        email_body = f"Hello {order[1]},\n\nThank you for your order! Here is your receipt:\n\n"
+        for item in items:
+            # We need the product name, so we join or do a quick lookup
+            product = conn.execute('SELECT name FROM products WHERE id = ?', (item[2],)).fetchone()
+            product_name = product[0] if product else "Product"
+            email_body += f"- {item[3]}x {product_name}: ${item[4] * item[3]:.2f}\n"
+            
+        email_body += f"\nTotal: ${order[4]:.2f}\n\nWe will email you tracking information soon.\nThank you for shopping with Muoka Commerce!"
+        
         conn.close()
+        
+        # Send the email
+        send_email(order[2], f"Your Muoka Commerce Receipt (Order #{order_id})", email_body)
         
     # Clear the cart
     session.pop('cart', None)
     
     return render_template('success.html', name="Valued Customer")
 
+
 @app.route('/checkout/cancel')
 def checkout_cancel():
     return render_template('cancel.html')
+
+@app.route('/admin/mark_shipped/<int:id>')
+def mark_shipped(id):
+    if not session.get('logged_in'):
+        return redirect('/login')
+        
+    conn = get_db_connection()
+    conn.execute('UPDATE orders SET status = "Shipped" WHERE id = ?', (id,))
+    conn.commit()
+    conn.close()
+    
+    return redirect('/admin/orders')
 
 @app.errorhandler(404)
 def page_not_found(e):
