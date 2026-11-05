@@ -73,6 +73,12 @@ def init_db():
         print("Successfully added 'stock' column to products table.")
     except sqlite3.OperationalError:
         pass
+    # --- SHIPPING MIGRATION ---
+    try:
+        conn.execute('ALTER TABLE orders ADD COLUMN shipping REAL DEFAULT 0.0')
+        print("Successfully added 'shipping' column to orders table.")
+    except sqlite3.OperationalError:
+        pass  
          
     conn.commit()
     conn.close()
@@ -333,6 +339,7 @@ def remove_from_cart(id):
         session.modified = True
         
     return redirect('/cart')
+
 # --- CHECKOUT ROUTES ---
 @app.route('/checkout', methods=['GET', 'POST'])
 def checkout():
@@ -359,16 +366,19 @@ def checkout():
         email = request.form['email']
         address = request.form['address']
         now = datetime.now().strftime("%Y-%m-%d %H:%M")
-        
+        shipping_cost = 5.00 # You can change this flat fee
+        grand_total = total_price + shipping_cost        
         cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status) VALUES (?, ?, ?, ?, ?, ?)', 
                               (name, email, address, total_price, now, 'Pending'))
+        cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status, shipping) VALUES (?, ?, ?, ?, ?, ?, ?)', 
+                      (name, email, address, grand_total, now, 'Pending', shipping_cost))
         order_id = cursor.lastrowid 
         
         for item in cart_items:
             conn.execute('INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)', 
                          (order_id, item['id'], item['quantity'], item['price']))
-        conn.commit()
-        conn.close()
+       conn.commit()
+       conn.close()
         
         try:
             line_items = []
@@ -382,7 +392,16 @@ def checkout():
                     'quantity': item['quantity'],
                 })
 
-            checkout_session = stripe.checkout.Session.create(
+# Add shipping as a line item in Stripe
+line_items.append({
+    'price_data': {
+        'currency': 'usd',
+        'product_data': {'name': 'Shipping Fee'},
+        'unit_amount': int(shipping_cost * 100),
+    },
+    'quantity': 1,
+})     
+       checkout_session = stripe.checkout.Session.create(
                 line_items=line_items,
                 mode='payment',
                 success_url=url_for('checkout_success', _external=True) + f'?order_id={order_id}',
