@@ -528,7 +528,6 @@ def customer_login():
 def customer_logout():
     session.pop('customer_id', None)
     return redirect('/shop')
-
 @app.route('/my_orders')
 def my_orders():
     if 'customer_id' not in session:
@@ -539,8 +538,8 @@ def my_orders():
     orders = conn.execute('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC', (user[0],)).fetchall()
     conn.close()
     
-  
-  return render_template('my_orders.html', orders=orders, user_name=user[1])
+    return render_template('my_orders.html', orders=orders, user_name=user[1])
+
 @app.errorhandler(404)
 def page_not_found(e):
     return render_template('404.html'), 404
