@@ -64,8 +64,9 @@
 {% endblock %}
 
 <script>
+    let baseTotal = {{ total_price | tojson }};
+    
     function updateTotal() {
-        let baseTotal = {{ total_price }};
         let shipping = parseFloat(document.getElementById('shipping_zone').value);
         let newTotal = baseTotal + shipping;
         document.getElementById('final_total').innerText = "$" + newTotal.toFixed(2);
