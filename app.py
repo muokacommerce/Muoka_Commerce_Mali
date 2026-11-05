@@ -440,11 +440,24 @@ def checkout_success():
         # 1. Mark the order as Paid
         conn.execute('UPDATE orders SET status = "Paid" WHERE id = ?', (order_id,))
         
-        # 2. Deduct stock
-        items_for_stock = conn.execute('SELECT product_id, quantity FROM order_items WHERE order_id = ?', (order_id,)).fetchall()
-        for item in items_for_stock:
-            conn.execute('UPDATE products SET stock = stock - ? WHERE id = ?', (item[1], item[0]))
-            
+        # 2. Deduct stock and check for low inventory
+items_for_stock = conn.execute('SELECT product_id, quantity FROM order_items WHERE order_id = ?', (order_id,)).fetchall()
+for item in items_for_stock:
+    product_id = item[0]
+    quantity_bought = item[1]
+    
+    # Deduct the stock
+    conn.execute('UPDATE products SET stock = stock - ? WHERE id = ?', (quantity_bought, product_id))
+    
+    # Check the new stock level
+    updated_product = conn.execute('SELECT name, stock FROM products WHERE id = ?', (product_id,)).fetchone()
+    if updated_product and updated_product[1] <= 5:  # Threshold is 5
+        product_name = updated_product[0]
+        new_stock = updated_product[1]
+        
+        # Send an email warning to the Admin
+        alert_body = f"⚠️ LOW STOCK WARNING ⚠️\n\nProduct: {product_name}\nRemaining Stock: {new_stock}\n\nPlease restock this item on your website as soon as possible."
+        send_email("muoka@muokacommercebiz.com", f"Low Stock Alert: {product_name}", alert_body)    
         conn.commit()
         
         # 3. Fetch order details for the email
