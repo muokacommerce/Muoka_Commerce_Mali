@@ -87,7 +87,12 @@ def init_db():
         print("Successfully added 'user_id' to orders table.")
     except sqlite3.OperationalError:
         pass
-         
+    # --- SHIPPING ZONE MIGRATION ---
+    try:
+        conn.execute('ALTER TABLE orders ADD COLUMN shipping_zone TEXT')
+        print("Successfully added 'shipping_zone' to orders table.")
+    except sqlite3.OperationalError:
+        pass         
     conn.commit()
     conn.close()
 
@@ -374,8 +379,9 @@ def checkout():
         email = request.form['email']
         address = request.form['address']
         now = datetime.now().strftime("%Y-%m-%d %H:%M")
-        
-        shipping_cost = 5.00
+
+        shipping_zone = request.form['shipping_zone']
+        shipping_cost = float(shipping_zone)
         grand_total = total_price + shipping_cost
         
         # Check if the customer is logged in
@@ -386,8 +392,8 @@ def checkout():
                 user_id = user[0]
                 
         # Insert the order with the user_id
-        cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status, shipping, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 
-                              (name, email, address, grand_total, now, 'Pending', shipping_cost, user_id))
+            cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status, shipping, user_id, shipping_zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', 
+                              (name, email, address, grand_total, now, 'Pending', shipping_cost, user_id, shipping_zone))
         order_id = cursor.lastrowid 
         
         for item in cart_items:
@@ -408,14 +414,14 @@ def checkout():
                     'quantity': item['quantity'],
                 })
 
-            line_items.append({
-                'price_data': {
-                    'currency': 'usd',
-                    'product_data': {'name': 'Shipping Fee'},
-                    'unit_amount': int(shipping_cost * 100),
-                },
-                'quantity': 1,
-            })
+                line_items.append({
+                    'price_data': {
+                       'currency': 'usd',
+                       'product_data': {'name': f'Shipping ({shipping_zone})' if shipping_zone == '15' else 'Local Shipping'},
+                       'unit_amount': int(shipping_cost * 100),
+                    },
+                    'quantity': 1,
+                })
 
             checkout_session = stripe.checkout.Session.create(
                 line_items=line_items,
@@ -472,8 +478,7 @@ def checkout_success():
             product = conn.execute('SELECT name FROM products WHERE id = ?', (item[2],)).fetchone()
             product_name = product[0] if product else "Product"
             email_body += f"- {item[3]}x {product_name}: ${item[4] * item[3]:.2f}\n"
-            
-        email_body += f"\nSubtotal: ${order[4] - 5.00:.2f}\nShipping: $5.00\nTotal: ${order[4]:.2f}\n\nWe will email you tracking information soon.\nThank you for shopping with Muoka Commerce!"
+         email_body += f"\nSubtotal: ${order[4] - order[7]:.2f}\nShipping: ${order[7]:.2f}\nTotal: ${order[4]:.2f}\n\nWe will email you tracking information soon.\nThank you for shopping with Muoka Commerce!"    
         
         conn.close()
         
