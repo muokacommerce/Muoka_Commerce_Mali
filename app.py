@@ -340,20 +340,6 @@ def view_cart():
         
     return render_template('cart.html', cart_items=cart_items, total_price=total_price)
 
-
-@app.route('/remove_from_cart/<int:id>')
-def remove_from_cart(id):
-    cart = session.get('cart', {})
-    product_id = str(id)
-    
-    if product_id in cart:
-        del cart[product_id]
-        session['cart'] = cart
-        session.modified = True
-        
-    return redirect('/cart')
-
-# --- CHECKOUT ROUTES ---
 @app.route('/checkout', methods=['GET', 'POST'])
 def checkout():
     cart = session.get('cart', {})
@@ -373,69 +359,76 @@ def checkout():
                 'id': product[0], 'name': product[1], 'price': product[3], 
                 'quantity': quantity, 'item_total': item_total
             })
-if request.method == 'POST':
-    name = request.form['name']
-    email = request.form['email']
-    address = request.form['address']
-    now = datetime.now().strftime("%Y-%m-%d %H:%M")
-    
-    # Safely get the shipping zone
-    shipping_zone = request.form.get('shipping_zone', '5')
-    shipping_cost = float(shipping_zone)
-    grand_total = total_price + shipping_cost
-    
-    user_id = None
-    if 'customer_id' in session:
-        user = conn.execute('SELECT id FROM users WHERE email = ?', (session['customer_id'],)).fetchone()
-        if user:
-            user_id = user[0]
+
+    if request.method == 'POST':
+        name = request.form['name']
+        email = request.form['email']
+        address = request.form['address']
+        now = datetime.now().strftime("%Y-%m-%d %H:%M")
+        
+        # Safely get the shipping zone
+        shipping_zone = request.form.get('shipping_zone', '5')
+        shipping_cost = float(shipping_zone)
+        grand_total = total_price + shipping_cost
+        
+        user_id = None
+        if 'customer_id' in session:
+            user = conn.execute('SELECT id FROM users WHERE email = ?', (session['customer_id'],)).fetchone()
+            if user:
+                user_id = user[0]
+                
+        try:
+            # 1. Insert the order
+            cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status, shipping, user_id, shipping_zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', 
+                                  (name, email, address, grand_total, now, 'Pending', shipping_cost, user_id, shipping_zone))
+            order_id = cursor.lastrowid 
             
-    try:
-        # 1. Insert the order
-        cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status, shipping, user_id, shipping_zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', 
-                              (name, email, address, grand_total, now, 'Pending', shipping_cost, user_id, shipping_zone))
-        order_id = cursor.lastrowid 
-        
-        # 2. Save the items
-        for item in cart_items:
-            conn.execute('INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)', 
-                         (order_id, item['id'], item['quantity'], item['price']))
-        conn.commit()
-        conn.close()
-        
-        # 3. Create Stripe Session
-        line_items = []
-        for item in cart_items:
+            # 2. Save the items
+            for item in cart_items:
+                conn.execute('INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)', 
+                             (order_id, item['id'], item['quantity'], item['price']))
+            conn.commit()
+            conn.close()
+            
+            # 3. Create Stripe Session
+            line_items = []
+            for item in cart_items:
+                line_items.append({
+                    'price_data': {
+                        'currency': 'usd',
+                        'product_data': {'name': item['name']},
+                        'unit_amount': int(item['price'] * 100),
+                    },
+                    'quantity': item['quantity'],
+            })
+
             line_items.append({
                 'price_data': {
                     'currency': 'usd',
-                    'product_data': {'name': item['name']},
-                    'unit_amount': int(item['price'] * 100),
+                    'product_data': {'name': f'Shipping ({shipping_zone})'},
+                    'unit_amount': int(shipping_cost * 100),
                 },
-                'quantity': item['quantity'],
+                'quantity': 1,
             })
 
-        line_items.append({
-            'price_data': {
-                'currency': 'usd',
-                'product_data': {'name': f'Shipping ({shipping_zone})'},
-                'unit_amount': int(shipping_cost * 100),
-            },
-            'quantity': 1,
-        })
-
-        checkout_session = stripe.checkout.Session.create(
-            line_items=line_items,
-            mode='payment',
-            success_url=url_for('checkout_success', _external=True) + f'?order_id={order_id}',
-            cancel_url=url_for('checkout_cancel', _external=True),
-        )
-        return redirect(checkout_session.url, code=303)
+            checkout_session = stripe.checkout.Session.create(
+                line_items=line_items,
+                mode='payment',
+                success_url=url_for('checkout_success', _external=True) + f'?order_id={order_id}',
+                cancel_url=url_for('checkout_cancel', _external=True),
+            )
+            # Make sure this return is indented 12 spaces (inside the try block)
+            return redirect(checkout_session.url, code=303)
+            
+        except Exception as e:
+            # Make sure this except is aligned with the try
+            conn.close()
+            print(f"CHECKOUT DATABASE ERROR: {str(e)}")
+            return f"An error occurred: {str(e)}", 500
+            
+    conn.close()
+    return render_template('checkout.html', cart_items=cart_items, total_price=total_price)
         
-    except Exception as e:
-        conn.close()
-        print(f"CHECKOUT DATABASE ERROR: {str(e)}") # This prints the EXACT error to Render logs
-        return f"An error occurred: {str(e)}", 500
 
 @app.route('/checkout/success')
 def checkout_success():
