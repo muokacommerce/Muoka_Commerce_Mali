@@ -345,7 +345,7 @@ def remove_from_cart(id):
 def checkout():
     cart = session.get('cart', {})
     if not cart:
-        return redirect('/shop')
+        return redirect('/shop') 
         
     conn = get_db_connection()
     cart_items = []
@@ -366,19 +366,19 @@ def checkout():
         email = request.form['email']
         address = request.form['address']
         now = datetime.now().strftime("%Y-%m-%d %H:%M")
-        shipping_cost = 5.00 # You can change this flat fee
-        grand_total = total_price + shipping_cost        
-        cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status) VALUES (?, ?, ?, ?, ?, ?)', 
-                              (name, email, address, total_price, now, 'Pending'))
+        
+        shipping_cost = 5.00
+        grand_total = total_price + shipping_cost
+        
         cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status, shipping) VALUES (?, ?, ?, ?, ?, ?, ?)', 
-                      (name, email, address, grand_total, now, 'Pending', shipping_cost))
+                              (name, email, address, grand_total, now, 'Pending', shipping_cost))
         order_id = cursor.lastrowid 
         
         for item in cart_items:
             conn.execute('INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)', 
                          (order_id, item['id'], item['quantity'], item['price']))
-       conn.commit()
-       conn.close()
+        conn.commit()
+        conn.close()
         
         try:
             line_items = []
@@ -392,70 +392,28 @@ def checkout():
                     'quantity': item['quantity'],
                 })
 
-# Add shipping as a line item in Stripe
-line_items.append({
-    'price_data': {
-        'currency': 'usd',
-        'product_data': {'name': 'Shipping Fee'},
-        'unit_amount': int(shipping_cost * 100),
-    },
-    'quantity': 1,
-})     
-       checkout_session = stripe.checkout.Session.create(
+            line_items.append({
+                'price_data': {
+                    'currency': 'usd',
+                    'product_data': {'name': 'Shipping Fee'},
+                    'unit_amount': int(shipping_cost * 100),
+                },
+                'quantity': 1,
+            })
+
+            checkout_session = stripe.checkout.Session.create(
                 line_items=line_items,
                 mode='payment',
                 success_url=url_for('checkout_success', _external=True) + f'?order_id={order_id}',
                 cancel_url=url_for('checkout_cancel', _external=True),
             )
-            # NOTE: This return MUST be indented inside the try block and inside the function
             return redirect(checkout_session.url, code=303)
-            
         except Exception as e:
             return str(e)
             
     conn.close()
     return render_template('checkout.html', cart_items=cart_items, total_price=total_price)
 
-      # If something fails with Stripe, show the error
-
-# --- ADMIN ORDER MANAGEMENT ---
-@app.route('/admin/orders')
-def admin_orders():
-    if not session.get('logged_in'):
-        return redirect('/login')
-        
-    conn = get_db_connection()
-    # Get all orders, newest first
-    orders = conn.execute('SELECT * FROM orders ORDER BY id DESC').fetchall()
-    
-    # We need to fetch the items for each order
-    orders_with_items = []
-    for order in orders:
-        items = conn.execute('SELECT * FROM order_items WHERE order_id = ?', (order[0],)).fetchall()
-        # Get product names for the items
-        items_with_names = []
-        for item in items:
-            product = conn.execute('SELECT name FROM products WHERE id = ?', (item[2],)).fetchone()
-            product_name = product[0] if product else "Unknown Product"
-            items_with_names.append({
-                'name': product_name,
-                'quantity': item[3],
-                'price': item[4]
-            })
-            
-        orders_with_items.append({
-            'id': order[0],
-            'name': order[1],
-            'email': order[2],
-            'address': order[3],
-            'total': order[4],
-            'timestamp': order[5],
-            'status': order[6],
-            'items': items_with_names
-        })
-        
-    conn.close()
-    return render_template('admin_orders.html', orders=orders_with_items)
 
 @app.route('/checkout/success')
 def checkout_success():
@@ -472,7 +430,7 @@ def checkout_success():
         for item in items_for_stock:
             conn.execute('UPDATE products SET stock = stock - ? WHERE id = ?', (item[1], item[0]))
             
-        conn.commit() # Commit both changes together
+        conn.commit()
         
         # 3. Fetch order details for the email
         order = conn.execute('SELECT * FROM orders WHERE id = ?', (order_id,)).fetchone()
@@ -485,18 +443,15 @@ def checkout_success():
             product_name = product[0] if product else "Product"
             email_body += f"- {item[3]}x {product_name}: ${item[4] * item[3]:.2f}\n"
             
-        email_body += f"\nTotal: ${order[4]:.2f}\n\nWe will email you tracking information soon.\nThank you for shopping with Muoka Commerce!"
+        email_body += f"\nSubtotal: ${order[4] - 5.00:.2f}\nShipping: $5.00\nTotal: ${order[4]:.2f}\n\nWe will email you tracking information soon.\nThank you for shopping with Muoka Commerce!"
         
         conn.close()
         
         # 5. Send the email
         send_email(order[2], f"Your Muoka Commerce Receipt (Order #{order_id})", email_body)
         
-    # Clear the cart
     session.pop('cart', None)
-    
     return render_template('success.html', name="Valued Customer")
-
 
 @app.route('/checkout/cancel')
 def checkout_cancel():
