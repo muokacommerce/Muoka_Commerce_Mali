@@ -463,7 +463,7 @@ def checkout_success():
                 new_stock = updated_product[1]
                 
                 # Send an email warning to the Admin
-                alert_body = f"⚠️ LOW STOCK WARNING ⚠️\n\nProduct: {product_name}\nRemaining Stock: {new_stock}\n\nPlease restock this item on your website as soon as possible."
+                alert_body = f"LOW STOCK WARNING\n\nProduct: {product_name}\nRemaining Stock: {new_stock}\n\nPlease restock this item on your website as soon as possible."
                 send_email("muoka@muokacommercebiz.com", f"Low Stock Alert: {product_name}", alert_body)
                 
         conn.commit()
@@ -478,7 +478,9 @@ def checkout_success():
             product = conn.execute('SELECT name FROM products WHERE id = ?', (item[2],)).fetchone()
             product_name = product[0] if product else "Product"
             email_body += f"- {item[3]}x {product_name}: ${item[4] * item[3]:.2f}\n"
-         email_body += f"\nSubtotal: ${order[4] - order[7]:.2f}\nShipping: ${order[7]:.2f}\nTotal: ${order[4]:.2f}\n\nWe will email you tracking information soon.\nThank you for shopping with Muoka Commerce!"    
+            
+        # Make sure this line is exactly aligned with the 'for' loop above it
+        email_body += f"\nSubtotal: ${order[4] - order[7]:.2f}\nShipping: ${order[7]:.2f}\nTotal: ${order[4]:.2f}\n\nWe will email you tracking information soon.\nThank you for shopping with Muoka Commerce!"
         
         conn.close()
         
@@ -486,7 +488,7 @@ def checkout_success():
         send_email(order[2], f"Your Muoka Commerce Receipt (Order #{order_id})", email_body)
         
     session.pop('cart', None)
-    return render_template('success.html', name="Valued Customer")
+    return render_template('success.html', name="Valued Customer")@app.route('/checkout/success')
 
 @app.route('/checkout/cancel')
 def checkout_cancel():
