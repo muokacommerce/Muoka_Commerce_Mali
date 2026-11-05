@@ -539,6 +539,43 @@ def my_orders():
     conn.close()
     
     return render_template('my_orders.html', orders=orders, user_name=user[1])
+@app.route('/admin/orders')
+def admin_orders():
+    if not session.get('logged_in'):
+        return redirect('/login')
+        
+    conn = get_db_connection()
+    # Get all orders, newest first
+    orders = conn.execute('SELECT * FROM orders ORDER BY id DESC').fetchall()
+    
+    # We need to fetch the items for each order
+    orders_with_items = []
+    for order in orders:
+        items = conn.execute('SELECT * FROM order_items WHERE order_id = ?', (order[0],)).fetchall()
+        # Get product names for the items
+        items_with_names = []
+        for item in items:
+            product = conn.execute('SELECT name FROM products WHERE id = ?', (item[2],)).fetchone()
+            product_name = product[0] if product else "Unknown Product"
+            items_with_names.append({
+                'name': product_name,
+                'quantity': item[3],
+                'price': item[4]
+            })
+            
+        orders_with_items.append({
+            'id': order[0],
+            'name': order[1],
+            'email': order[2],
+            'address': order[3],
+            'total': order[4],
+            'timestamp': order[5],
+            'status': order[6] if len(order) > 6 else 'Pending', # Safe check
+            'items': items_with_names
+        })
+        
+    conn.close()
+    return render_template('admin_orders.html', orders=orders_with_items)
 
 @app.errorhandler(404)
 def page_not_found(e):
