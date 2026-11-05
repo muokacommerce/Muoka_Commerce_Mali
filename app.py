@@ -377,14 +377,17 @@ def checkout():
         
         shipping_cost = 5.00
         grand_total = total_price + shipping_cost
-user_id = None
-if 'customer_id' in session:
-    user = conn.execute('SELECT id FROM users WHERE email = ?', (session['customer_id'],)).fetchone()
-    if user:
-        user_id = user[0]
         
-cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status, shipping, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 
-                      (name, email, address, grand_total, now, 'Pending', shipping_cost, user_id))        
+        # Check if the customer is logged in
+        user_id = None
+        if 'customer_id' in session:
+            user = conn.execute('SELECT id FROM users WHERE email = ?', (session['customer_id'],)).fetchone()
+            if user:
+                user_id = user[0]
+                
+        # Insert the order with the user_id
+        cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status, shipping, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 
+                              (name, email, address, grand_total, now, 'Pending', shipping_cost, user_id))
         order_id = cursor.lastrowid 
         
         for item in cart_items:
@@ -426,7 +429,6 @@ cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestam
             
     conn.close()
     return render_template('checkout.html', cart_items=cart_items, total_price=total_price)
-
 
 @app.route('/checkout/success')
 def checkout_success():
