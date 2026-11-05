@@ -34,23 +34,32 @@
             </div>
 
             <!-- Navbar Links -->
-            <div class="collapse navbar-collapse" id="navbarNav">
+             <div class="collapse navbar-collapse" id="navbarNav">
                 <div class="navbar-nav ms-auto">
-                    <a class="nav-link" href="/">Guestbook</a>
-                    <a class="nav-link" href="/blog">Blog</a>
-                    <a class="nav-link" href="/about">About</a>
-                    <a class="nav-link" href="/services">Services</a>
-                    <a class="nav-link" href="/shop">Shop</a>
-                  {% if session.get('logged_in') %}
-                    <a class="nav-link text-warning" href="/admin/orders">Admin Orders</a>
-                  {% endif %}
-                  {% if session.get('customer_id') %}
-                    <a class="nav-link text-success" href="/my_orders">My Orders</a>
-                    <a class="nav-link text-danger" href="/customer_logout">Logout</a>
-                  {% else %}
-                    <a class="nav-link" href="/customer_login">Login</a>
-                  {% endif %}
-                    <a class="nav-link" href="/cart">Cart 🛒</a>
+                   <a class="nav-link" href="/">Guestbook</a>
+                   <a class="nav-link" href="/blog">Blog</a>
+                   <a class="nav-link" href="/about">About</a>
+                   <a class="nav-link" href="/services">Services</a>
+                   <a class="nav-link" href="/shop">Shop</a>
+    
+                   <!-- If logged in as ADMIN, show Admin links -->
+                   {% if session.get('logged_in') %}
+                   <a class="nav-link text-warning" href="/admin/orders">Admin Orders</a>
+                   <a class="nav-link text-danger" href="/logout">Admin Logout</a>
+    
+                   <!-- If logged in as CUSTOMER, show Customer links -->
+                   {% elif session.get('customer_id') %}
+                   <a class="nav-link text-success" href="/my_orders">My Orders</a>
+                   <a class="nav-link text-danger" href="/customer_logout">Logout</a>
+    
+                   <!-- If not logged in at all, show Customer Login -->
+                   {% else %}
+                   <a class="nav-link" href="/customer_login">Login</a>
+                   {% endif %}
+    
+                   <a class="nav-link" href="/cart">Cart 🛒</a>
+
+                 </div>
                 </div>
             </div>
         </div>
