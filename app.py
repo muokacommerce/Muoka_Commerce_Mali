@@ -373,69 +373,69 @@ def checkout():
                 'id': product[0], 'name': product[1], 'price': product[3], 
                 'quantity': quantity, 'item_total': item_total
             })
-
-    if request.method == 'POST':
-        name = request.form['name']
-        email = request.form['email']
-        address = request.form['address']
-        now = datetime.now().strftime("%Y-%m-%d %H:%M")
-
-        shipping_zone = request.form['shipping_zone']
-        shipping_cost = float(shipping_zone)
-        grand_total = total_price + shipping_cost
-        
-        # Check if the customer is logged in
-        user_id = None
-        if 'customer_id' in session:
-            user = conn.execute('SELECT id FROM users WHERE email = ?', (session['customer_id'],)).fetchone()
-            if user:
-                user_id = user[0]
-                
-        # Insert the order with the user_id
-            cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status, shipping, user_id, shipping_zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', 
+if request.method == 'POST':
+    name = request.form['name']
+    email = request.form['email']
+    address = request.form['address']
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    
+    # Safely get the shipping zone
+    shipping_zone = request.form.get('shipping_zone', '5')
+    shipping_cost = float(shipping_zone)
+    grand_total = total_price + shipping_cost
+    
+    user_id = None
+    if 'customer_id' in session:
+        user = conn.execute('SELECT id FROM users WHERE email = ?', (session['customer_id'],)).fetchone()
+        if user:
+            user_id = user[0]
+            
+    try:
+        # 1. Insert the order
+        cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status, shipping, user_id, shipping_zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', 
                               (name, email, address, grand_total, now, 'Pending', shipping_cost, user_id, shipping_zone))
         order_id = cursor.lastrowid 
         
+        # 2. Save the items
         for item in cart_items:
             conn.execute('INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)', 
                          (order_id, item['id'], item['quantity'], item['price']))
         conn.commit()
         conn.close()
         
-        try:
-            line_items = []
-            for item in cart_items:
-                line_items.append({
-                    'price_data': {
-                        'currency': 'usd',
-                        'product_data': {'name': item['name']},
-                        'unit_amount': int(item['price'] * 100),
-                    },
-                    'quantity': item['quantity'],
-                })
+        # 3. Create Stripe Session
+        line_items = []
+        for item in cart_items:
+            line_items.append({
+                'price_data': {
+                    'currency': 'usd',
+                    'product_data': {'name': item['name']},
+                    'unit_amount': int(item['price'] * 100),
+                },
+                'quantity': item['quantity'],
+            })
 
-                line_items.append({
-                    'price_data': {
-                       'currency': 'usd',
-                       'product_data': {'name': f'Shipping ({shipping_zone})' if shipping_zone == '15' else 'Local Shipping'},
-                       'unit_amount': int(shipping_cost * 100),
-                    },
-                    'quantity': 1,
-                })
+        line_items.append({
+            'price_data': {
+                'currency': 'usd',
+                'product_data': {'name': f'Shipping ({shipping_zone})'},
+                'unit_amount': int(shipping_cost * 100),
+            },
+            'quantity': 1,
+        })
 
-            checkout_session = stripe.checkout.Session.create(
-                line_items=line_items,
-                mode='payment',
-                success_url=url_for('checkout_success', _external=True) + f'?order_id={order_id}',
-                cancel_url=url_for('checkout_cancel', _external=True),
-            )
-            return redirect(checkout_session.url, code=303)
-        except Exception as e:
-            return str(e)
-            
-    conn.close()
-    return render_template('checkout.html', cart_items=cart_items, total_price=total_price)
-
+        checkout_session = stripe.checkout.Session.create(
+            line_items=line_items,
+            mode='payment',
+            success_url=url_for('checkout_success', _external=True) + f'?order_id={order_id}',
+            cancel_url=url_for('checkout_cancel', _external=True),
+        )
+        return redirect(checkout_session.url, code=303)
+        
+    except Exception as e:
+        conn.close()
+        print(f"CHECKOUT DATABASE ERROR: {str(e)}") # This prints the EXACT error to Render logs
+        return f"An error occurred: {str(e)}", 500
 
 @app.route('/checkout/success')
 def checkout_success():
