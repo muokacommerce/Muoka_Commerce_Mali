@@ -44,6 +44,12 @@
                   {% if session.get('logged_in') %}
                     <a class="nav-link text-warning" href="/admin/orders">Admin Orders</a>
                   {% endif %}
+                  {% if session.get('customer_id') %}
+                    <a class="nav-link text-success" href="/my_orders">My Orders</a>
+                    <a class="nav-link text-danger" href="/customer_logout">Logout</a>
+                  {% else %}
+                    <a class="nav-link" href="/customer_login">Login</a>
+                  {% endif %}
                     <a class="nav-link" href="/cart">Cart 🛒</a>
                 </div>
             </div>

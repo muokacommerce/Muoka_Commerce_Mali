@@ -1,3 +1,4 @@
+from werkzeug.security import generate_password_hash, check_password_hash
 import stripe
 import smtplib
 from email.mime.text import MIMEText
@@ -79,6 +80,13 @@ def init_db():
         print("Successfully added 'shipping' column to orders table.")
     except sqlite3.OperationalError:
         pass  
+    # --- CUSTOMER ACCOUNTS MIGRATION ---
+        conn.execute('CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT UNIQUE, password TEXT)')
+    try:
+        conn.execute('ALTER TABLE orders ADD COLUMN user_id INTEGER')
+        print("Successfully added 'user_id' to orders table.")
+    except sqlite3.OperationalError:
+        pass
          
     conn.commit()
     conn.close()
@@ -369,9 +377,14 @@ def checkout():
         
         shipping_cost = 5.00
         grand_total = total_price + shipping_cost
+user_id = None
+if 'customer_id' in session:
+    user = conn.execute('SELECT id FROM users WHERE email = ?', (session['customer_id'],)).fetchone()
+    if user:
+        user_id = user[0]
         
-        cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status, shipping) VALUES (?, ?, ?, ?, ?, ?, ?)', 
-                              (name, email, address, grand_total, now, 'Pending', shipping_cost))
+cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status, shipping, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 
+                      (name, email, address, grand_total, now, 'Pending', shipping_cost, user_id))        
         order_id = cursor.lastrowid 
         
         for item in cart_items:
@@ -468,7 +481,64 @@ def mark_shipped(id):
     conn.close()
     
     return redirect('/admin/orders')
+# --- CUSTOMER ACCOUNT ROUTES ---
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    if request.method == 'POST':
+        name = request.form['name']
+        email = request.form['email']
+        password = request.form['password']
+        
+        hashed_password = generate_password_hash(password)
+        conn = get_db_connection()
+        try:
+            conn.execute('INSERT INTO users (name, email, password) VALUES (?, ?, ?)', (name, email, hashed_password))
+            conn.commit()
+            conn.close()
+            # Log them in immediately
+            session['customer_id'] = email
+            return redirect('/shop')
+        except sqlite3.IntegrityError:
+            conn.close()
+            return "Email already registered. Please login."
+            
+    return render_template('register.html')
 
+@app.route('/customer_login', methods=['GET', 'POST'])
+def customer_login():
+    if request.method == 'POST':
+        email = request.form['email']
+        password = request.form['password']
+        
+        conn = get_db_connection()
+        user = conn.execute('SELECT * FROM users WHERE email = ?', (email,)).fetchone()
+        conn.close()
+        
+        if user and check_password_hash(user[3], password):
+            session['customer_id'] = email
+            return redirect('/shop')
+        else:
+            return "Invalid email or password."
+            
+    return render_template('customer_login.html')
+
+@app.route('/customer_logout')
+def customer_logout():
+    session.pop('customer_id', None)
+    return redirect('/shop')
+
+@app.route('/my_orders')
+def my_orders():
+    if 'customer_id' not in session:
+        return redirect('/customer_login')
+        
+    conn = get_db_connection()
+    user = conn.execute('SELECT * FROM users WHERE email = ?', (session['customer_id'],)).fetchone()
+    orders = conn.execute('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC', (user[0],)).fetchall()
+    conn.close()
+    
+  
+  return render_template('my_orders.html', orders=orders, user_name=user[1])
 @app.errorhandler(404)
 def page_not_found(e):
     return render_template('404.html'), 404

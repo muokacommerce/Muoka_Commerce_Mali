@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Welcome, {{ user_name }}!</h2>
+<h4 class="mt-4 mb-3">Your Order History</h4>
+
+{% if orders %}
+    {% for order in orders %}
+    <div class="card mb-3 p-3">
+        <div class="d-flex justify-content-between border-bottom pb-2 mb-2">
+            <h5 class="text-primary">Order #{{ order[0] }}</h5>
+            <span class="badge {% if order[6] == 'Paid' %}bg-success{% elif order[6] == 'Shipped' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">
+                {{ order[6] }}
+            </span>
+        </div>
+        <p class="mb-1"><strong>Total:</strong> ${{ "%.2f"|format(order[4]) }}</p>
+        <p class="mb-1"><strong>Date:</strong> {{ order[5] }}</p>
+        <p class="mb-0"><strong>Shipping To:</strong> {{ order[3] }}</p>
+    </div>
+    {% endfor %}
+{% else %}
+    <div class="alert alert-info">You haven't placed any orders yet.</div>
+{% endif %}
+{% endblock %}
