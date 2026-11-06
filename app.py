@@ -138,11 +138,15 @@ def blog():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        if request.form['password'] == 'MuokaCommercePro1!': 
+        # Get the password from Render's environment variables, with a fallback
+        admin_password = os.environ.get('ADMIN_PASSWORD', 'MuokaCommercePro1!')
+        
+        # Check if the entered password matches
+        if request.form['password'] == admin_password:
             session['logged_in'] = True
             return redirect('/blog')
+            
     return render_template('login.html')
-
 @app.route('/logout')
 def logout():
     session.pop('logged_in', None)
