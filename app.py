@@ -41,7 +41,8 @@ def init_db():
     conn.execute('CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT, address TEXT, total REAL, timestamp DATETIME, status TEXT DEFAULT "Pending", shipping REAL DEFAULT 0.0, user_id INTEGER, shipping_zone TEXT)')
     conn.execute('CREATE TABLE IF NOT EXISTS order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER, product_id INTEGER, quantity INTEGER, price REAL)')
     conn.execute('CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT UNIQUE, password TEXT)')
-    
+    conn.execute('CREATE TABLE IF NOT EXISTS coupons (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, discount_percentage REAL, active INTEGER DEFAULT 1)')
+   
     # Database Migrations (Safely checks if column exists before adding)
     migrations = [
         'ALTER TABLE orders ADD COLUMN status TEXT DEFAULT "Pending"',
@@ -55,7 +56,11 @@ def init_db():
             conn.execute(sql)
         except sqlite3.OperationalError:
             pass
-            
+        # Create a default 10% off coupon if it doesn't exist
+        try:
+           conn.execute('INSERT INTO coupons (code, discount_percentage) VALUES ("WELCOME10", 10.0)')
+        except sqlite3.IntegrityError:
+           pass # It already exists    
     conn.commit()
     conn.close()
 
@@ -266,7 +271,7 @@ def add_to_cart(id):
 def view_cart():
     cart = session.get('cart', {})
     cart_items = []
-    total_price = 0.0
+    subtotal = 0.0
     
     if cart:
         conn = get_db_connection()
@@ -274,14 +279,21 @@ def view_cart():
             product = conn.execute('SELECT * FROM products WHERE id = ?', (product_id,)).fetchone()
             if product:
                 item_total = product[3] * quantity
-                total_price += item_total
+                subtotal += item_total
                 cart_items.append({
-                    'id': product[0], 'name': product[1], 'description': product[2], 
-                    'price': product[3], 'image': product[4], 'quantity': quantity, 'item_total': item_total
+                    'id': product[0], 'name': product[1], 'price': product[3], 
+                    'image': product[4], 'quantity': quantity, 'item_total': item_total
                 })
         conn.close()
-    return render_template('cart.html', cart_items=cart_items, total_price=total_price)
-
+        
+    # Apply Discount
+    discount_amount = 0.0
+    if session.get('discount_percentage'):
+        discount_amount = subtotal * (session['discount_percentage'] / 100)
+        
+    total_price = subtotal - discount_amount
+        
+    return render_template('cart.html', cart_items=cart_items, subtotal=subtotal, discount_amount=discount_amount, total_price=total_price)
 @app.route('/remove_from_cart/<int:id>')
 def remove_from_cart(id):
     cart = session.get('cart', {})
@@ -290,6 +302,27 @@ def remove_from_cart(id):
         del cart[product_id]
         session['cart'] = cart
         session.modified = True
+    return redirect('/cart')
+
+@app.route('/apply_coupon', methods=['POST'])
+def apply_coupon():
+    code = request.form['coupon_code'].strip().upper()
+    conn = get_db_connection()
+    coupon = conn.execute('SELECT * FROM coupons WHERE code = ? AND active = 1', (code,)).fetchone()
+    conn.close()
+    
+    if coupon:
+        session['coupon_code'] = coupon[1]
+        session['discount_percentage'] = coupon[2]
+    else:
+        pass # You can add an error message here if you want
+        
+    return redirect('/cart')
+
+@app.route('/remove_coupon')
+def remove_coupon():
+    session.pop('coupon_code', None)
+    session.pop('discount_percentage', None)
     return redirect('/cart')
 
 # --- CHECKOUT & STRIPE ROUTES ---
@@ -340,13 +373,19 @@ def checkout():
             conn.commit()
             conn.close()
             
+            # Apply discount multiplier if coupon exists
+            discount_multiplier = 1.0
+            if session.get('discount_percentage'):
+                discount_multiplier = 1.0 - (session['discount_percentage'] / 100.0)
+
             line_items = []
             for item in cart_items:
+                discounted_price = item['price'] * discount_multiplier
                 line_items.append({
                     'price_data': {
                         'currency': 'usd',
                         'product_data': {'name': item['name']},
-                        'unit_amount': int(item['price'] * 100),
+                        'unit_amount': int(discounted_price * 100),
                     },
                     'quantity': item['quantity'],
                 })
@@ -415,6 +454,8 @@ def checkout_success():
         send_email(order[2], f"Your Muoka Commerce Receipt (Order #{order_id})", email_body)
         
     session.pop('cart', None)
+    session.pop('coupon_code', None)
+    session.pop('discount_percentage', None)
     return render_template('success.html', name="Valued Customer")
 
 @app.route('/checkout/cancel')

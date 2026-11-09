@@ -30,24 +30,57 @@
             </div>
         </div>
 
-        <!-- Order Summary -->
-        <div class="col-md-4">
-            <div class="card p-4">
-                <h4>Order Summary</h4>
-                <hr>
-                <div class="d-flex justify-content-between mb-3">
-                    <span>Total:</span>
-                    <h4 class="text-primary">${{ "%.2f"|format(total_price) }}</h4>
-                </div>
-                <a href="/checkout" class="btn btn-success w-100">Proceed to Checkout</a>            
-                <a href="/shop" class="btn btn-outline-secondary w-100 mt-2">Continue Shopping</a>
-            </div>
+            <!-- Order Summary -->
+            <div class="col-md-4">
+                <div class="card p-4">
+                    <h4>Order Summary</h4>
+                    <hr>
+                    
+                    <!-- Coupon Form -->
+                    <form method="POST" action="/apply_coupon" class="mb-3 d-flex">
+                        <input type="text" name="coupon_code" class="form-control me-2" placeholder="Coupon Code">
+                        <button type="submit" class="btn btn-outline-primary">Apply</button>
+                    </form>
+
+                    <!-- Coupon Success Message -->
+                    {% if session.get('coupon_code') %}
+                        <div class="alert alert-success py-2">
+                            Code <strong>{{ session['coupon_code'] }}</strong> applied! ({{ session['discount_percentage'] }}% off)
+                            <a href="/remove_coupon" class="text-danger float-end">Remove</a>
+                        </div>
+                    {% endif %}
+                    <!-- Totals -->
+                    <div class="d-flex justify-content-between mt-3">
+                        <span>Subtotal:</span>
+                        <span>${{ "%.2f"|format(subtotal) }}</span>
+                    </div>
+
+                    {% if discount_amount > 0 %}
+                    <div class="d-flex justify-content-between text-success">
+                        <span>Discount ({{ session['discount_percentage'] }}%):</span>
+                        <span>-${{ "%.2f"|format(discount_amount) }}</span>
+                    </div>
+                    {% endif %}
+
+                    <hr>
+
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Total:</h5>
+                        <h4 class="text-primary mb-0">${{ "%.2f"|format(total_price) }}</h4>
+                    </div>
+
+                    <!-- Checkout Buttons -->
+                    <a href="/checkout" class="btn btn-success w-100 mt-3">Proceed to Checkout</a>
+                    <a href="/shop" class="btn btn-outline-secondary w-100 mt-2">Continue Shopping</a>
+                </div> <!-- Closes the card -->
+            </div> <!-- Closes the col-md-4 -->
+
+        </div> <!-- Closes the main row -->
+
+    {% else %}
+        <div class="alert alert-info">
+            Your cart is empty! <a href="/shop" class="alert-link">Go to the shop</a> to add items.
         </div>
-    </div>
-{% else %}
-    <div class="alert alert-info">
-        Your cart is empty! <a href="/shop" class="alert-link">Go to the shop</a> to add items.
-    </div>
-{% endif %}
+    {% endif %}
 
 {% endblock %}

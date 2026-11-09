@@ -216,3 +216,154 @@ nano ~/templates/cart.html
 git add .
 git commit -m "Fixed dictionary access in cart template"
 git push origin main
+source ~/myenv/bin/activate
+nano ~/app.py
+nano ~/templates/checkout.html
+nano ~/templates/success.html
+nano ~/templates/cart.html
+git add .
+git commit -m "Added Checkout and Orders database"
+git push origin main
+nano ~/app.py
+nano ~/templates/admin_orders.html
+nano ~/templates/base.html
+git add .
+git commit -m "Added Admin Order management"
+git push origin main
+nano ~/templates/admin_orders.html
+git add .
+git commit -m "Fixed admin orders template"
+git push origin main
+pip install stripe
+pip freeze > requirements.txt
+nano ~/.env.local
+nano ~/app.py
+nano ~/templates/cancel.html
+nano ~/templates/admin_orders.html
+git add .
+git commit -m "Added order status badges to admin panel"
+git push origin main
+nano .gitignore
+git rm -r --cached .cache
+git add .
+git commit -m "Removed pip cache from repository"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Cleaned up checkout function indentation"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Added DB migration for order status"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Removed deprecated payment_method_types parameter"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Fixed missing status field in admin orders"
+git push origin main
+nano ~/app.py
+nano ~/templates/admin_orders.html
+git add .
+git commit -m "Fixed mark as shipped button"
+git push origin main
+nano ~/app.py
+nano ~/templates/add_product.html
+nano ~/templates/shop.html
+nano ~/app.py
+git add .
+git commit -m "Fixed inventory deduction logic"
+git push origin main
+nano ~/app.py
+nano ~/templates/checkout.htm
+nano ~/templates/checkout.html
+git add .
+git commit -m "Fixed checkout summary HTML"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Fixed indentation and added shipping to receipt"
+git push origin main
+nano ~/app.py
+nano ~/templates/register.html
+nano ~/templates/customer_login.html
+nano ~/templates/my_orders.html
+nano ~/templates/base.html
+git add .
+git commit -m "Added full customer accounts and order history"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Fixed indentation error in checkout route"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Fixed my_orders indentation"
+git push origin main
+nano ~/templates/base.html
+git add .
+git commit -m "Fixed navbar logic"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Restored admin orders route"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Added automated low stock alerts"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Cleaned up checkout_success indentation"
+git push origin main
+nano ~/templates/base.html
+git add .
+git commit -m "Added SEO meta tags for Google and Social Media"
+git push origin main
+nano ~/app.py
+nano ~/templates/checkout.html
+nano ~/app.py
+git add .
+git commit -m "Added custom shipping zones"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Fixed indentation for email body"
+git push origin main
+nano ~/templates/checkout.html
+sqlite3 ~/database.db "ALTER TABLE orders ADD COLUMN shipping_zone TEXT;"
+sqlite3 ~/database.db ".tables"
+git status
+git add .
+git commit -m "Added onchange trigger to shipping dropdown"
+git push origin main
+nano ~/templates/checkout.html
+git add .
+git commit -m "Fixed JS for dynamic shipping display"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Cleaned up checkout try/except block"
+git push origin main
+git add .
+git commit -m "Cleaned up checkout try/except block"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Fixed checkout syntax and indentation"
+
+
+nano ~/app.py
+git add .
+git commit -m "Complete clean rewrite of
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Fixed login route indentation and os import"
+git push origin main
+nano ~/templates/base.html
+git add .
+git commit -m "Added logo to navbar and fixed indentation"
+git push origin main
