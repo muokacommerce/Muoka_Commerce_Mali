@@ -49,8 +49,9 @@ def init_db():
         'ALTER TABLE products ADD COLUMN stock INTEGER DEFAULT 10',
         'ALTER TABLE orders ADD COLUMN shipping REAL DEFAULT 0.0',
         'ALTER TABLE orders ADD COLUMN user_id INTEGER',
-        'ALTER TABLE orders ADD COLUMN shipping_zone TEXT'
-        'ALTER TABLE orders ADD COLUMN tracking_number TEXT'
+        'ALTER TABLE orders ADD COLUMN shipping_zone TEXT',
+        'ALTER TABLE orders ADD COLUMN tracking_number TEXT',
+        'ALTER TABLE products ADD COLUMN category TEXT DEFAULT "General"',
     ]
     for sql in migrations:
         try:
@@ -225,10 +226,22 @@ def delete_post(id):
 @app.route('/shop')
 def shop():
     conn = get_db_connection()
-    products = conn.execute('SELECT * FROM products ORDER BY id DESC').fetchall()
+    
+    # Get the category filter from the URL (if it exists)
+    selected_category = request.args.get('category', '')
+    
+    # Get all unique categories for the filter buttons
+    categories_raw = conn.execute('SELECT DISTINCT category FROM products').fetchall()
+    categories = [row[0] for row in categories_raw if row[0]]
+    
+    # Fetch products based on the filter
+    if selected_category:
+        products = conn.execute('SELECT * FROM products WHERE category = ? ORDER BY id DESC', (selected_category,)).fetchall()
+    else:
+        products = conn.execute('SELECT * FROM products ORDER BY id DESC').fetchall()
+        
     conn.close()
-    return render_template('shop.html', products=products)
-
+    return render_template('shop.html', products=products, categories=categories, selected_category=selected_category)
 @app.route('/add_product', methods=['GET', 'POST'])
 def add_product():
     if not session.get('logged_in'):
@@ -239,7 +252,7 @@ def add_product():
         description = request.form['description']
         price = request.form['price']
         stock = request.form.get('stock', 10)
-        
+        category = request.form.get('category', 'General')        
         image_filename = None
         if 'image' in request.files:
             file = request.files['image']
@@ -249,8 +262,8 @@ def add_product():
                 image_filename = filename
                 
         conn = get_db_connection()
-        conn.execute('INSERT INTO products (name, description, price, image, stock) VALUES (?, ?, ?, ?, ?)', 
-                     (name, description, price, image_filename, stock))
+        conn.execute('INSERT INTO products (name, description, price, image, stock, category) VALUES (?, ?, ?, ?, ?, ?)', 
+             (name, description, price, image_filename, stock, category))
         conn.commit()
         conn.close()
         return redirect('/shop')
