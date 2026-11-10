@@ -50,6 +50,7 @@ def init_db():
         'ALTER TABLE orders ADD COLUMN shipping REAL DEFAULT 0.0',
         'ALTER TABLE orders ADD COLUMN user_id INTEGER',
         'ALTER TABLE orders ADD COLUMN shipping_zone TEXT'
+        'ALTER TABLE orders ADD COLUMN tracking_number TEXT'
     ]
     for sql in migrations:
         try:
@@ -467,9 +468,11 @@ def checkout_cancel():
 def admin_orders():
     if not session.get('logged_in'):
         return redirect('/login')
+        
     conn = get_db_connection()
     orders = conn.execute('SELECT * FROM orders ORDER BY id DESC').fetchall()
     orders_with_items = []
+    
     for order in orders:
         items = conn.execute('SELECT * FROM order_items WHERE order_id = ?', (order[0],)).fetchall()
         items_with_names = []
@@ -477,22 +480,45 @@ def admin_orders():
             product = conn.execute('SELECT name FROM products WHERE id = ?', (item[2],)).fetchone()
             product_name = product[0] if product else "Unknown Product"
             items_with_names.append({'name': product_name, 'quantity': item[3], 'price': item[4]})
+            
+        # ONLY ONE APPEND BLOCK HERE
         orders_with_items.append({
-            'id': order[0], 'name': order[1], 'email': order[2], 'address': order[3],
-            'total': order[4], 'timestamp': order[5], 'status': order[6],
+            'id': order[0],
+            'name': order[1],
+            'email': order[2],
+            'address': order[3],
+            'total': order[4],
+            'timestamp': order[5],
+            'status': order[6],
+            'tracking_number': order[10] if len(order) > 10 else '',
             'items': items_with_names
         })
+        
     conn.close()
     return render_template('admin_orders.html', orders=orders_with_items)
-
-@app.route('/admin/mark_shipped/<int:id>')
+@app.route('/admin/mark_shipped/<int:id>', methods=['POST'])
 def mark_shipped(id):
     if not session.get('logged_in'):
         return redirect('/login')
+        
+    tracking_number = request.form.get('tracking_number', '')
+    
     conn = get_db_connection()
-    conn.execute('UPDATE orders SET status = "Shipped" WHERE id = ?', (id,))
+    # Get customer email before we update
+    order = conn.execute('SELECT email, name FROM orders WHERE id = ?', (id,)).fetchone()
+    
+    # Update status and save tracking number
+    conn.execute('UPDATE orders SET status = "Shipped", tracking_number = ? WHERE id = ?', (tracking_number, id))
     conn.commit()
     conn.close()
+    
+    # Send email to customer
+    if order:
+        customer_email = order[0]
+        customer_name = order[1]
+        email_body = f"Hello {customer_name},\n\nGreat news! Your order #{id} has been shipped.\n\nTracking Number: {tracking_number}\n\nYou can use this number on the courier's website to track your package.\n\nThank you for shopping with Muoka Commerce!"
+        send_email(customer_email, f"Your Muoka Commerce Order #{id} has Shipped!", email_body)
+        
     return redirect('/admin/orders')
 
 @app.route('/register', methods=['GET', 'POST'])

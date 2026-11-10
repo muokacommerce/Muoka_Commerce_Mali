@@ -35,7 +35,14 @@
                          </span>
                      </h5>               
                     <!-- This button will eventually connect to your email or shipping system -->
-                    <a href="/admin/mark_shipped/{{ order.id }}" class="btn btn-sm btn-outline-primary">Mark as Shipped</a>
+                  {% if order.status == 'Paid' %}
+                    <form method="POST" action="/admin/mark_shipped/{{ order.id }}" class="d-flex">
+                       <input type="text" name="tracking_number" class="form-control form-control-sm me-2" placeholder="Tracking #" required>
+                       <button type="submit" class="btn btn-sm btn-primary text-nowrap">Ship It</button>
+                    </form>
+                  {% elif order.status == 'Shipped' %}
+                       <span class="text-success fw-bold"><small>Shipped: {{ order.tracking_number }}</small></span>
+                  {% endif %}
                 </div>
             </div>
         </div>
