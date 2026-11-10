@@ -595,5 +595,17 @@ def contact():
 def page_not_found(e):
     return render_template('404.html'), 404
 
+@app.route('/force-db-update')
+def force_db_update():
+    conn = get_db_connection()
+    try:
+        conn.execute('ALTER TABLE orders ADD COLUMN tracking_number TEXT')
+        conn.commit()
+        return "Success! The tracking_number column has been added."
+    except Exception as e:
+        return f"Error (or column already exists): {e}"
+    finally:
+        conn.close()
+
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
