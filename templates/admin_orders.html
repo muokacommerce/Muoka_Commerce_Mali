@@ -4,6 +4,30 @@
     <h2>Customer Orders</h2>
     <a href="/logout" class="btn btn-outline-secondary btn-sm">Logout</a>
 </div>
+<!-- Dashboard Stats -->
+<div class="row mb-4">
+    <div class="col-md-4 mb-3">
+        <div class="card bg-success text-white p-3 shadow-sm h-100">
+            <h5 class="mb-1">Total Revenue</h5>
+            <h2 class="mb-0">${{ "%.2f"|format(total_revenue) }}</h2>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-3">
+        <div class="card bg-primary text-white p-3 shadow-sm h-100">
+            <h5 class="mb-1">Total Orders</h5>
+            <h2 class="mb-0">{{ total_orders }}</h2>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-3">
+        <div class="card {% if low_stock_count > 0 %}bg-danger{% else %}bg-secondary{% endif %} text-white p-3 shadow-sm h-100">
+            <h5 class="mb-1">Low Stock Alerts</h5>
+            <h2 class="mb-0">{{ low_stock_count }}</h2>
+        </div>
+    </div>
+</div>
+<!-- End Dashboard Stats -->
 
 {% if orders %}
     <div class="row">

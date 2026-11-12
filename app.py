@@ -513,6 +513,19 @@ def admin_orders():
         return redirect('/login')
         
     conn = get_db_connection()
+    
+    # --- NEW: Calculate Dashboard Stats ---
+    # 1. Total Revenue (Only count Paid or Shipped orders)
+    revenue_result = conn.execute('SELECT SUM(total) FROM orders WHERE status IN ("Paid", "Shipped")').fetchone()[0]
+    total_revenue = revenue_result if revenue_result else 0.0
+    
+    # 2. Total Orders
+    total_orders = conn.execute('SELECT COUNT(*) FROM orders').fetchone()[0]
+    
+    # 3. Low Stock Alerts (Products with 5 or fewer items left)
+    low_stock_count = conn.execute('SELECT COUNT(*) FROM products WHERE stock <= 5').fetchone()[0]
+    # ---------------------------------------
+
     orders = conn.execute('SELECT * FROM orders ORDER BY id DESC').fetchall()
     orders_with_items = []
     
@@ -524,7 +537,6 @@ def admin_orders():
             product_name = product[0] if product else "Unknown Product"
             items_with_names.append({'name': product_name, 'quantity': item[3], 'price': item[4]})
             
-        # ONLY ONE APPEND BLOCK HERE
         orders_with_items.append({
             'id': order[0],
             'name': order[1],
@@ -538,7 +550,12 @@ def admin_orders():
         })
         
     conn.close()
-    return render_template('admin_orders.html', orders=orders_with_items)
+    
+    # Pass the stats to the template
+    return render_template('admin_orders.html', orders=orders_with_items, 
+                           total_revenue=total_revenue, 
+                           total_orders=total_orders, 
+                           low_stock_count=low_stock_count)
 @app.route('/admin/mark_shipped/<int:id>', methods=['POST'])
 def mark_shipped(id):
     if not session.get('logged_in'):
