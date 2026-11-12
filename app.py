@@ -619,6 +619,10 @@ def about():
 def services():
     return render_template('services.html')
 
+@app.route('/shipping')
+def shipping():
+    return render_template('shipping.html')
+
 @app.route('/contact', methods=['GET', 'POST'])
 def contact():
     if request.method == 'POST':
