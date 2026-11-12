@@ -1,3 +1,4 @@
+from PIL import Image
 from flask import Flask, render_template, request, redirect, session, url_for, send_from_directory
 import sqlite3
 from datetime import datetime
@@ -86,7 +87,40 @@ def send_email(to_email, subject, body):
     except Exception as e:
         print(f"Email failed: {e}")
         return False
-
+def optimize_and_save_image(file):
+    if not file or file.filename == '':
+        return None
+        
+    filename = secure_filename(file.filename)
+    filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+    
+    try:
+        # Open the image using Pillow
+        img = Image.open(file)
+        
+        # If the image has transparency (like a PNG logo), put a white background behind it
+        if img.mode in ("RGBA", "P"):
+            background = Image.new("RGB", img.size, (255, 255, 255))
+            background.paste(img, mask=img.split()[3])
+            img = background
+            
+        # Resize the image to a maximum of 1000x1000 pixels
+        img.thumbnail((1000, 1000))
+        
+        # Save it as a .jpg to save space
+        base_name = os.path.splitext(filename)[0]
+        new_filename = base_name + ".jpg"
+        new_filepath = os.path.join(app.config['UPLOAD_FOLDER'], new_filename)
+        
+        img.save(new_filepath, "JPEG", quality=85, optimize=True)
+        return new_filename
+        
+    except Exception as e:
+        print(f"Image optimization failed: {e}")
+        # If it fails, fall back to saving the original file
+        file.seek(0)
+        file.save(filepath)
+        return filename
 @app.route('/uploads/<filename>')
 def uploaded_file(filename):
     return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
@@ -172,10 +206,7 @@ def new_post():
         image_filename = None
         if 'image' in request.files:
             file = request.files['image']
-            if file.filename != '':
-                filename = secure_filename(file.filename)
-                file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
-                image_filename = filename
+             image_filename = optimize_and_save_image(file)
 
         conn = get_db_connection()
         conn.execute('INSERT INTO posts (title, content, timestamp, image) VALUES (?, ?, ?, ?)', 
@@ -194,13 +225,11 @@ def edit_post(id):
     if request.method == 'POST':
         title = request.form['title']
         content = request.form['content']
-        
         if 'image' in request.files:
             file = request.files['image']
             if file.filename != '':
-                filename = secure_filename(file.filename)
-                file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
-                conn.execute('UPDATE posts SET title = ?, content = ?, image = ? WHERE id = ?', (title, content, filename, id))
+                filename = optimize_and_save_image(file)
+                conn.execute('UPDATE posts SET title = ?, content = ?, image = ? WHERE id = ?', (title, content, filename, id))        
             else:
                 conn.execute('UPDATE posts SET title = ?, content = ? WHERE id = ?', (title, content, id))
                 
@@ -255,12 +284,9 @@ def add_product():
         category = request.form.get('category', 'General')        
         image_filename = None
         if 'image' in request.files:
-            file = request.files['image']
-            if file.filename != '':
-                filename = secure_filename(file.filename)
-                file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
-                image_filename = filename
-                
+        file = request.files['image']
+        image_filename = optimize_and_save_image(file)
+       
         conn = get_db_connection()
         conn.execute('INSERT INTO products (name, description, price, image, stock, category) VALUES (?, ?, ?, ?, ?, ?)', 
              (name, description, price, image_filename, stock, category))
