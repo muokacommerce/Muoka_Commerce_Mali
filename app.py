@@ -44,6 +44,7 @@ def init_db():
     conn.execute('CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT UNIQUE, password TEXT)')
     conn.execute('CREATE TABLE IF NOT EXISTS coupons (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, discount_percentage REAL, active INTEGER DEFAULT 1)')
     conn.execute('CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER, name TEXT, rating INTEGER, comment TEXT, timestamp DATETIME)')
+    conn.execute('CREATE TABLE IF NOT EXISTS subscribers (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE, timestamp DATETIME)')
     # Database Migrations (Safely checks if column exists before adding)
     migrations = [
         'ALTER TABLE orders ADD COLUMN status TEXT DEFAULT "Pending"',
@@ -589,6 +590,18 @@ def admin_orders():
                            total_revenue=total_revenue, 
                            total_orders=total_orders, 
                            low_stock_count=low_stock_count)
+
+@app.route('/admin/subscribers')
+def admin_subscribers():
+    if not session.get('logged_in'):
+        return redirect('/login')
+        
+    conn = get_db_connection()
+    subscribers = conn.execute('SELECT * FROM subscribers ORDER BY id DESC').fetchall()
+    conn.close()
+    
+    return render_template('admin_subscribers.html', subscribers=subscribers)
+
 @app.route('/admin/mark_shipped/<int:id>', methods=['POST'])
 def mark_shipped(id):
     if not session.get('logged_in'):
@@ -687,6 +700,24 @@ def contact():
         send_email("muoka@muokacommercebiz.com", f"New Contact Message from {name}", body)
         return render_template('contact.html', success="Your message has been sent successfully!")
     return render_template('contact.html')
+
+@app.route('/subscribe', methods=['POST'])
+def subscribe():
+    email = request.form['email']
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    
+    conn = get_db_connection()
+    try:
+        conn.execute('INSERT INTO subscribers (email, timestamp) VALUES (?, ?)', (email, now))
+        conn.commit()
+    except sqlite3.IntegrityError:
+        # This means the email is already in the database. We just ignore it silently.
+        pass
+    finally:
+        conn.close()
+        
+    # Redirect them back to the page they were on
+    return redirect(request.referrer or '/')
 
 @app.errorhandler(404)
 def page_not_found(e):
