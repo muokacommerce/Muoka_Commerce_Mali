@@ -8,6 +8,21 @@
         <a href="/add_product" class="btn btn-success">+ Add New Product</a>
     {% endif %}
 </div>
+<!-- Product Search Bar -->
+<form method="GET" action="/shop" class="mb-4 d-flex">
+    <!-- Keep the selected category active if they search -->
+    {% if selected_category %}
+        <input type="hidden" name="category" value="{{ selected_category }}">
+    {% endif %}
+    
+    <input type="text" name="search" class="form-control me-2" placeholder="Search products..." value="{{ search_query }}">
+    <button type="submit" class="btn btn-primary">Search</button>
+    
+    <!-- Show a Clear button if they searched for something -->
+    {% if search_query %}
+        <a href="/shop{% if selected_category %}?category={{ selected_category }}{% endif %}" class="btn btn-outline-secondary ms-2">Clear</a>
+    {% endif %}
+</form>
 
 <!-- Category Filters -->
 <div class="mb-4 d-flex flex-wrap gap-2">

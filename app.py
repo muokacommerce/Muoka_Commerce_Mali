@@ -261,21 +261,36 @@ def delete_post(id):
 def shop():
     conn = get_db_connection()
     
-    # Get the category filter from the URL (if it exists)
+    # Get filters from URL
     selected_category = request.args.get('category', '')
+    search_query = request.args.get('search', '')
     
     # Get all unique categories for the filter buttons
     categories_raw = conn.execute('SELECT DISTINCT category FROM products').fetchall()
     categories = [row[0] for row in categories_raw if row[0]]
     
-    # Fetch products based on the filter
+    # Build the SQL query dynamically
+    query = "SELECT * FROM products WHERE 1=1"
+    params = []
+    
     if selected_category:
-        products = conn.execute('SELECT * FROM products WHERE category = ? ORDER BY id DESC', (selected_category,)).fetchall()
-    else:
-        products = conn.execute('SELECT * FROM products ORDER BY id DESC').fetchall()
+        query += " AND category = ?"
+        params.append(selected_category)
         
+    if search_query:
+        query += " AND (name LIKE ? OR description LIKE ?)"
+        search_term = f"%{search_query}%"
+        params.append(search_term)
+        params.append(search_term)
+        
+    query += " ORDER BY id DESC"
+    
+    # Execute the dynamic query
+    products = conn.execute(query, tuple(params)).fetchall()
     conn.close()
-    return render_template('shop.html', products=products, categories=categories, selected_category=selected_category)
+    
+    return render_template('shop.html', products=products, categories=categories, 
+                           selected_category=selected_category, search_query=search_query)
 
 @app.route('/product/<int:id>', methods=['GET', 'POST'])
 def product_detail(id):
