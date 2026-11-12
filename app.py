@@ -149,8 +149,12 @@ def home():
     has_next = (offset + per_page) < total_messages
     has_prev = page > 1
     
+    # --- NEW: Fetch the 4 newest products for the homepage ---
+    featured_products = conn.execute('SELECT * FROM products ORDER BY id DESC LIMIT 4').fetchall()
+    
     conn.close()
-    return render_template('index.html', messages=messages, page=page, has_next=has_next, has_prev=has_prev)
+    # Pass featured_products to the template
+    return render_template('index.html', messages=messages, page=page, has_next=has_next, has_prev=has_prev, featured_products=featured_products)
 
 @app.route('/delete/<int:id>')
 def delete(id):
