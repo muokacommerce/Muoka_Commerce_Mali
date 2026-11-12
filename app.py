@@ -43,7 +43,7 @@ def init_db():
     conn.execute('CREATE TABLE IF NOT EXISTS order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER, product_id INTEGER, quantity INTEGER, price REAL)')
     conn.execute('CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT UNIQUE, password TEXT)')
     conn.execute('CREATE TABLE IF NOT EXISTS coupons (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, discount_percentage REAL, active INTEGER DEFAULT 1)')
-   
+    conn.execute('CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER, name TEXT, rating INTEGER, comment TEXT, timestamp DATETIME)')
     # Database Migrations (Safely checks if column exists before adding)
     migrations = [
         'ALTER TABLE orders ADD COLUMN status TEXT DEFAULT "Pending"',
@@ -275,6 +275,39 @@ def shop():
         
     conn.close()
     return render_template('shop.html', products=products, categories=categories, selected_category=selected_category)
+
+@app.route('/product/<int:id>', methods=['GET', 'POST'])
+def product_detail(id):
+    conn = get_db_connection()
+    
+    if request.method == 'POST':
+        # Handle new review submission
+        name = request.form['name']
+        rating = request.form['rating']
+        comment = request.form['comment']
+        now = datetime.now().strftime("%Y-%m-%d %H:%M")
+        
+        conn.execute('INSERT INTO reviews (product_id, name, rating, comment, timestamp) VALUES (?, ?, ?, ?, ?)', 
+                     (id, name, rating, comment, now))
+        conn.commit()
+        return redirect(f'/product/{id}')
+        
+    # Fetch product and reviews
+    product = conn.execute('SELECT * FROM products WHERE id = ?', (id,)).fetchone()
+    
+    if not product:
+        conn.close()
+        return "Product not found", 404
+        
+    reviews = conn.execute('SELECT * FROM reviews WHERE product_id = ? ORDER BY id DESC', (id,)).fetchall()
+    
+    # Calculate average rating
+    avg_rating = conn.execute('SELECT AVG(rating) FROM reviews WHERE product_id = ?', (id,)).fetchone()[0]
+    
+    conn.close()
+    
+    return render_template('product_detail.html', product=product, reviews=reviews, avg_rating=avg_rating)
+
 @app.route('/add_product', methods=['GET', 'POST'])
 def add_product():
     if not session.get('logged_in'):
