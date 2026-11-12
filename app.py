@@ -206,7 +206,7 @@ def new_post():
         image_filename = None
         if 'image' in request.files:
             file = request.files['image']
-             image_filename = optimize_and_save_image(file)
+            image_filename = optimize_and_save_image(file)
 
         conn = get_db_connection()
         conn.execute('INSERT INTO posts (title, content, timestamp, image) VALUES (?, ?, ?, ?)', 
@@ -284,8 +284,8 @@ def add_product():
         category = request.form.get('category', 'General')        
         image_filename = None
         if 'image' in request.files:
-        file = request.files['image']
-        image_filename = optimize_and_save_image(file)
+            file = request.files['image']
+            image_filename = optimize_and_save_image(file)
        
         conn = get_db_connection()
         conn.execute('INSERT INTO products (name, description, price, image, stock, category) VALUES (?, ?, ?, ?, ?, ?)', 
