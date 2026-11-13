@@ -293,6 +293,47 @@ def shop():
     return render_template('shop.html', products=products, categories=categories, 
                            selected_category=selected_category, search_query=search_query)
 
+@app.route('/add_product', methods=['GET', 'POST'])
+def add_product():
+    if not session.get('logged_in'):
+        return redirect('/login')
+        
+    if request.method == 'POST':
+        name = request.form['name']
+        description = request.form['description']
+        price = request.form['price']
+        stock = request.form.get('stock', 10)
+        category = request.form.get('category', 'General')
+        
+        # Handle Multiple Images
+        files = request.files.getlist('image')
+        saved_images = []
+        
+        for file in files:
+            if file and file.filename != '':
+                optimized_name = optimize_and_save_image(file)
+                if optimized_name:
+                    saved_images.append(optimized_name)
+                    
+        # The first image becomes the primary image for the shop page
+        primary_image = saved_images[0] if saved_images else None
+        
+        conn = get_db_connection()
+        cursor = conn.execute('INSERT INTO products (name, description, price, image, stock, category) VALUES (?, ?, ?, ?, ?, ?)', 
+                     (name, description, price, primary_image, stock, category))
+                     
+        product_id = cursor.lastrowid # Get the ID of the new product
+        
+        # Save all images to the product_images table
+        for img in saved_images:
+            conn.execute('INSERT INTO product_images (product_id, image_filename) VALUES (?, ?)', (product_id, img))
+            
+        conn.commit()
+        conn.close()
+        return redirect('/shop')
+        
+    return render_template('add_product.html')
+
 @app.route('/product/<int:id>', methods=['GET', 'POST'])
 def product_detail(id):
     conn = get_db_connection()
@@ -310,8 +351,6 @@ def product_detail(id):
         conn.close()
         return redirect(f'/product/{id}')
         
-    # --- GET Request Logic ---
-    
     # 1. Fetch product
     product = conn.execute('SELECT * FROM products WHERE id = ?', (id,)).fetchone()
     
@@ -337,45 +376,6 @@ def product_detail(id):
     conn.close()
     
     return render_template('product_detail.html', product=product, reviews=reviews, avg_rating=avg_rating, image_list=image_list)
-
-@app.route('/add_product', methods=['GET', 'POST'])
-def add_product():
-    if not session.get('logged_in'):
-        return redirect('/login')
-        
-if request.method == 'POST':
-    name = request.form['name']
-    description = request.form['description']
-    price = request.form['price']
-    stock = request.form.get('stock', 10)
-    category = request.form.get('category', 'General')
-    
-    # Handle Multiple Images
-    files = request.files.getlist('image')
-    saved_images = []
-    
-    for file in files:
-        if file and file.filename != '':
-            optimized_name = optimize_and_save_image(file)
-            if optimized_name:
-                saved_images.append(optimized_name)
-    
-    # The first image becomes the primary image for the shop page
-    primary_image = saved_images[0] if saved_images else None
-    
-    conn = get_db_connection()
-    cursor = conn.execute('INSERT INTO products (name, description, price, image, stock, category) VALUES (?, ?, ?, ?, ?, ?)', 
-                 (name, description, price, primary_image, stock, category))
-    
-    product_id = cursor.lastrowid # Get the ID of the new product
-    
-    # Save all images to the product_images table
-    for img in saved_images:
-        conn.execute('INSERT INTO product_images (product_id, image_filename) VALUES (?, ?)', (product_id, img))
-        
-    conn.commit()
-    conn.close()
-    return redirect('/shop')
 
 @app.route('/add_to_cart/<int:id>')
 def add_to_cart(id):
