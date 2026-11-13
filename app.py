@@ -45,6 +45,7 @@ def init_db():
     conn.execute('CREATE TABLE IF NOT EXISTS coupons (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, discount_percentage REAL, active INTEGER DEFAULT 1)')
     conn.execute('CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER, name TEXT, rating INTEGER, comment TEXT, timestamp DATETIME)')
     conn.execute('CREATE TABLE IF NOT EXISTS subscribers (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE, timestamp DATETIME)')
+    conn.execute('CREATE TABLE IF NOT EXISTS product_images (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER, image_filename TEXT)')
     # Database Migrations (Safely checks if column exists before adding)
     migrations = [
         'ALTER TABLE orders ADD COLUMN status TEXT DEFAULT "Pending"',
@@ -306,47 +307,75 @@ def product_detail(id):
         conn.execute('INSERT INTO reviews (product_id, name, rating, comment, timestamp) VALUES (?, ?, ?, ?, ?)', 
                      (id, name, rating, comment, now))
         conn.commit()
+        conn.close()
         return redirect(f'/product/{id}')
         
-    # Fetch product and reviews
+    # --- GET Request Logic ---
+    
+    # 1. Fetch product
     product = conn.execute('SELECT * FROM products WHERE id = ?', (id,)).fetchone()
     
+    # 2. Check if product exists BEFORE accessing its columns
     if not product:
         conn.close()
         return "Product not found", 404
         
+    # 3. Fetch all images for this product
+    images = conn.execute('SELECT image_filename FROM product_images WHERE product_id = ?', (id,)).fetchall()
+    image_list = [img[0] for img in images]
+    
+    # 4. Fallback for older products that only have the primary image
+    if not image_list and product[4]:
+        image_list = [product[4]]
+        
+    # 5. Fetch reviews
     reviews = conn.execute('SELECT * FROM reviews WHERE product_id = ? ORDER BY id DESC', (id,)).fetchall()
     
-    # Calculate average rating
+    # 6. Calculate average rating
     avg_rating = conn.execute('SELECT AVG(rating) FROM reviews WHERE product_id = ?', (id,)).fetchone()[0]
     
     conn.close()
     
-    return render_template('product_detail.html', product=product, reviews=reviews, avg_rating=avg_rating)
+    return render_template('product_detail.html', product=product, reviews=reviews, avg_rating=avg_rating, image_list=image_list)
 
 @app.route('/add_product', methods=['GET', 'POST'])
 def add_product():
     if not session.get('logged_in'):
         return redirect('/login')
         
-    if request.method == 'POST':
-        name = request.form['name']
-        description = request.form['description']
-        price = request.form['price']
-        stock = request.form.get('stock', 10)
-        category = request.form.get('category', 'General')        
-        image_filename = None
-        if 'image' in request.files:
-            file = request.files['image']
-            image_filename = optimize_and_save_image(file)
-       
-        conn = get_db_connection()
-        conn.execute('INSERT INTO products (name, description, price, image, stock, category) VALUES (?, ?, ?, ?, ?, ?)', 
-             (name, description, price, image_filename, stock, category))
-        conn.commit()
-        conn.close()
-        return redirect('/shop')
-    return render_template('add_product.html')
+if request.method == 'POST':
+    name = request.form['name']
+    description = request.form['description']
+    price = request.form['price']
+    stock = request.form.get('stock', 10)
+    category = request.form.get('category', 'General')
+    
+    # Handle Multiple Images
+    files = request.files.getlist('image')
+    saved_images = []
+    
+    for file in files:
+        if file and file.filename != '':
+            optimized_name = optimize_and_save_image(file)
+            if optimized_name:
+                saved_images.append(optimized_name)
+    
+    # The first image becomes the primary image for the shop page
+    primary_image = saved_images[0] if saved_images else None
+    
+    conn = get_db_connection()
+    cursor = conn.execute('INSERT INTO products (name, description, price, image, stock, category) VALUES (?, ?, ?, ?, ?, ?)', 
+                 (name, description, price, primary_image, stock, category))
+    
+    product_id = cursor.lastrowid # Get the ID of the new product
+    
+    # Save all images to the product_images table
+    for img in saved_images:
+        conn.execute('INSERT INTO product_images (product_id, image_filename) VALUES (?, ?)', (product_id, img))
+        
+    conn.commit()
+    conn.close()
+    return redirect('/shop')
 
 @app.route('/add_to_cart/<int:id>')
 def add_to_cart(id):

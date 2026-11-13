@@ -2,11 +2,20 @@
 {% block content %}
 <div class="row mt-4">
     <!-- Product Image -->
-    <div class="col-md-6 mb-4">
-        {% if product[4] %}
-            <img src="{{ url_for('uploaded_file', filename=product[4]) }}" class="img-fluid rounded shadow" alt="{{ product[1] }}">
-        {% endif %}
-    </div>
+<!-- Product Image Gallery -->
+<div class="col-md-6 mb-4">
+    {% if image_list %}
+        <!-- Main Large Image -->
+        <img id="mainImage" src="{{ url_for('uploaded_file', filename=image_list[0]) }}" class="img-fluid rounded shadow mb-3" alt="{{ product[1] }}" style="width: 100%; object-fit: cover;">
+        
+        <!-- Thumbnails -->
+        <div class="d-flex gap-2 overflow-auto">
+            {% for img in image_list %}
+                <img src="{{ url_for('uploaded_file', filename=img) }}" class="img-thumbnail" style="width: 80px; height: 80px; object-fit: cover; cursor: pointer;" onclick="document.getElementById('mainImage').src = this.src;">
+            {% endfor %}
+        </div>
+    {% endif %}
+</div>
     
     <!-- Product Info -->
     <div class="col-md-6 mb-4">
