@@ -336,6 +336,20 @@ def add_product():
         return redirect('/shop')
         
     return render_template('add_product.html')
+@app.route('/delete_product/<int:id>')
+def delete_product(id):
+    if not session.get('logged_in'):
+        return redirect('/login')
+        
+    conn = get_db_connection()
+    # Delete the product from the main table
+    conn.execute('DELETE FROM products WHERE id = ?', (id,))
+    # Delete any extra images associated with this product
+    conn.execute('DELETE FROM product_images WHERE product_id = ?', (id,))
+    conn.commit()
+    conn.close()
+    
+    return redirect('/shop')
 
 @app.route('/product/<int:id>', methods=['GET', 'POST'])
 def product_detail(id):
