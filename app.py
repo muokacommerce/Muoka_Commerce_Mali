@@ -734,6 +734,34 @@ def subscribe():
     # Redirect them back to the page they were on
     return redirect(request.referrer or '/')
 
+@app.route('/sitemap.xml')
+def sitemap():
+    conn = get_db_connection()
+    products = conn.execute('SELECT id FROM products').fetchall()
+    posts = conn.execute('SELECT id FROM posts').fetchall()
+    conn.close()
+    
+    base_url = "https://muokacommercebiz.com"
+    
+    xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    
+    # Static pages
+    static_pages = ['', '/shop', '/blog', '/about', '/services', '/contact', '/shipping']
+    for page in static_pages:
+        xml += f'  <url>\n    <loc>{base_url}{page}</loc>\n    <changefreq>weekly</changefreq>\n  </url>\n'
+        
+    # Dynamic Product Pages
+    for product in products:
+        xml += f'  <url>\n    <loc>{base_url}/product/{product[0]}</loc>\n    <changefreq>weekly</changefreq>\n  </url>\n'
+        
+    # Dynamic Blog Posts (if you have specific post URLs, add them here)
+    for post in posts:
+        xml += f'  <url>\n    <loc>{base_url}/blog</loc>\n  </url>\n' # Assuming blog is one page for now
+        
+    xml += '</urlset>'
+    
+    return Response(xml, mimetype='application/xml')
 @app.errorhandler(404)
 def page_not_found(e):
     return render_template('404.html'), 404
