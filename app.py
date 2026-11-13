@@ -1,5 +1,5 @@
 from PIL import Image
-from flask import Flask, render_template, request, redirect, session, url_for, send_from_directory, Response
+from flask import Flask, render_template, request, redirect, session, url_for, send_from_directory, Response, flash
 import sqlite3
 from datetime import datetime
 import os
@@ -725,15 +725,13 @@ def subscribe():
     try:
         conn.execute('INSERT INTO subscribers (email, timestamp) VALUES (?, ?)', (email, now))
         conn.commit()
+        flash('Thank you for subscribing to our newsletter!', 'success')
     except sqlite3.IntegrityError:
-        # This means the email is already in the database. We just ignore it silently.
-        pass
+        flash('You are already subscribed to our newsletter.', 'info')
     finally:
         conn.close()
         
-    # Redirect them back to the page they were on
     return redirect(request.referrer or '/')
-
 @app.route('/sitemap.xml')
 def sitemap():
     conn = get_db_connection()
