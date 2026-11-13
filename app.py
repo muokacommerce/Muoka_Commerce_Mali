@@ -55,6 +55,7 @@ def init_db():
         'ALTER TABLE orders ADD COLUMN shipping_zone TEXT',
         'ALTER TABLE orders ADD COLUMN tracking_number TEXT',
         'ALTER TABLE products ADD COLUMN category TEXT DEFAULT "General"',
+        'ALTER TABLE products ADD COLUMN original_price REAL',
     ]
     for sql in migrations:
         try:
@@ -302,6 +303,8 @@ def add_product():
         name = request.form['name']
         description = request.form['description']
         price = request.form['price']
+        original_price = request.form.get('original_price')
+        if original_price == '': original_price = None # Handle empty inputs
         stock = request.form.get('stock', 10)
         category = request.form.get('category', 'General')
         
@@ -319,8 +322,8 @@ def add_product():
         primary_image = saved_images[0] if saved_images else None
         
         conn = get_db_connection()
-        cursor = conn.execute('INSERT INTO products (name, description, price, image, stock, category) VALUES (?, ?, ?, ?, ?, ?)', 
-                     (name, description, price, primary_image, stock, category))
+        cursor = conn.execute('INSERT INTO products (name, description, price, image, stock, category, original_price) VALUES (?, ?, ?, ?, ?, ?, ?)', 
+             (name, description, price, primary_image, stock, category, original_price))
                      
         product_id = cursor.lastrowid # Get the ID of the new product
         

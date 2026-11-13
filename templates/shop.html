@@ -47,10 +47,18 @@
                     <!-- Category Badge -->
                     <span class="badge bg-secondary mb-2 align-self-start">{{ product[6] }}</span>
                     <a href="/product/{{ product[0] }}" class="text-decoration-none text-dark">
-                       <h5 class="card-title">{{ product[1] }}</h5>
+                      <h5 class="card-title">{{ product[1] }}</h5>
                     </a>
                     <p class="card-text text-muted flex-grow-1">{{ product[2] }}</p>
-                    <h4 class="text-primary">${{ "%.2f"|format(product[3]) }}</h4>
+                   {% if product[7] and product[7] > product[3] %}
+                    <div class="mb-2">
+                      <span class="badge bg-danger me-1">SALE</span>
+                      <span class="text-muted text-decoration-line-through me-2">${{ "%.2f"|format(product[7]) }}</span>
+                      <h4 class="text-primary d-inline mb-0">${{ "%.2f"|format(product[3]) }}</h4>
+                    </div>
+                   {% else %}
+                      <h4 class="text-primary mb-2">${{ "%.2f"|format(product[3]) }}</h4>
+                   {% endif %}
                     <p class="text-muted mb-2"><small>In Stock: {{ product[5] }}</small></p>
                     {% if product[5] > 0 %}
                        <a href="/product/{{ product[0] }}" class="btn btn-outline-secondary mt-2 w-100 mb-2">View Details</a>
