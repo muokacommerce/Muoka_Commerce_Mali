@@ -1,5 +1,5 @@
 from PIL import Image
-from flask import Flask, render_template, request, redirect, session, url_for, send_from_directory
+from flask import Flask, render_template, request, redirect, session, url_for, send_from_directory, Response
 import sqlite3
 from datetime import datetime
 import os
