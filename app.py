@@ -886,7 +886,7 @@ def download_invoice(order_id):
     pdf_output = pdf.output(dest='S')
     # Ensure it's a bytes object (fpdf2 returns a bytearray in newer versions)
     if not isinstance(pdf_output, bytes):
-    pdf_output = bytes(pdf_output)
+        pdf_output = bytes(pdf_output)
     
     response = make_response(pdf_output)
     response.headers['Content-Type'] = 'application/pdf'
