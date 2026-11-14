@@ -367,3 +367,139 @@ nano ~/templates/base.html
 git add .
 git commit -m "Added logo to navbar and fixed indentation"
 git push origin main
+source ~/myenv/bin/activate
+nano ~/app.py
+nano ~/templates/cart.html
+nano ~/app.py
+nano ~/templates/cart.html
+nano ~/app.py
+nano ~/templates/cart.html
+nano ~/app.py
+git add .
+git commit -m "Completed coupon system integration"
+git push origin main
+nano ~/app.py
+nano ~/templates/admin_orders.html
+nano ~/templates/my_orders.html
+git add .
+git commit -m "Added tracking number display for customers"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Added manual DB update route"
+git push origin main
+git add .
+git commit -m "Removed temporary DB fix route"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Removed temporary DB fix route"
+git push origin main
+nano ~/app.py
+nano ~/templates/add_product.html
+nano ~/templates/shop.html
+git add .
+git commit -m "Complete rewrite of shop.html with categories"
+git push origin main
+nano ~/templates/base.html
+git add .
+git commit -m "Fixed Google Analytics script tag"
+git push origin main
+nano ~/templates/index.html
+git add .
+git commit -m "Added homepage hero banner"
+git push origin main
+pip install Pillow
+pip freeze > requirements.txt
+nano ~/app.py
+nano ~/templates/add_product.html
+nano ~/app.py
+git add .
+git commit -m "Added image optimization with Pillow"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Fixed indentation in image optimization routes"
+git push origin main
+nano ~/app.py
+nano ~/templates/shipping.html
+nano ~/templates/base.html
+git add .
+git commit -m "Added Shipping and Returns page"
+git push origin main
+nano ~/app.py
+nano ~/templates/index.html
+git add .
+git commit -m "Added featured products to homepage"
+git push origin main
+nano ~/app.py
+nano ~/templates/admin_orders.html
+git add .
+git commit -m "Added admin dashboard statistics"
+git push origin main
+nano ~/app.py
+nano ~/templates/product_detail.html
+nano ~/templates/shop.html
+git add .
+git commit -m "Added product detail links to shop page"
+git push origin main
+nano ~/app.py
+nano ~/templates/admin_subscribers.html
+nano ~/templates/admin_orders.html
+nano ~/templates/base.html
+git add .
+git commit -m "Added newsletter signup and admin subscriber list"
+git push origin main
+nano ~/app.py
+nano ~/templates/shop.html
+git add .
+git commit -m "Added product search functionality"
+git push origin main
+nano ~/templates/base.html
+git add .
+git commit -m "Added Google Search Console verification"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Added dynamic sitemap.xml"
+git push origin main
+nano ~/app.py
+nano ~/templates/base.html
+git add .
+git commit -m "Fixed broken Google verification meta tag"
+git push origin main
+nano ~/app.py
+git add
+git add .
+git comit -m "flex fix"
+git commit -m " flex fix"
+git push origin main
+nano ~/app.py
+nano ~/templates/base.html
+git add .
+git commit -m "Added flash messages for newsletter signup"
+git push origin main
+nano ~/app.py
+nano ~/templates/add_product.html
+nano ~/app.py
+nano ~/templates/product_detail.html
+nano ~/app.py
+git add .
+git commit -m "Fixed product detail route logic and cleaned up code"
+git push origin main
+nano ~/app.py
+git add .
+git commit -m "Fixed indentation for multi-image gallery"
+git push origin main
+nano ~/app.py
+nano ~/templates/add_product.html
+nano ~/templates/shop.html
+nano ~/templates/product_detail.html
+git add .
+git commit -m "Added on sale feature with original prices"
+git push origin main
+nano ~/app.py
+nano ~/templates/shop.html
+git add .
+git commit -m "Added delete product button to shop"
+git push origin main

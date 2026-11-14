@@ -1,3 +1,6 @@
+from fpdf import FPDF
+from flask import make_response
+from io import BytesIO
 from PIL import Image
 from flask import Flask, render_template, request, redirect, session, url_for, send_from_directory, Response, flash
 import sqlite3
@@ -56,6 +59,7 @@ def init_db():
         'ALTER TABLE orders ADD COLUMN tracking_number TEXT',
         'ALTER TABLE products ADD COLUMN category TEXT DEFAULT "General"',
         'ALTER TABLE products ADD COLUMN original_price REAL',
+        'ALTER TABLE orders ADD COLUMN phone TEXT'
     ]
     for sql in migrations:
         try:
@@ -502,8 +506,8 @@ def checkout():
                 user_id = user[0]
                 
         try:
-            cursor = conn.execute('INSERT INTO orders (name, email, address, total, timestamp, status, shipping, user_id, shipping_zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', 
-                                  (name, email, address, grand_total, now, 'Pending', shipping_cost, user_id, shipping_zone))
+            cursor = conn.execute('INSERT INTO orders (name, email, address, phone, total, timestamp, status, shipping, user_id, shipping_zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', 
+                       (name, email, address, phone, grand_total, now, 'Pending', shipping_cost, user_id, shipping_zone))
             order_id = cursor.lastrowid 
             
             for item in cart_items:
@@ -587,7 +591,13 @@ def checkout_success():
             product_name = product[0] if product else "Product"
             email_body += f"- {item[3]}x {product_name}: ${item[4] * item[3]:.2f}\n"
             
-        email_body += f"\nSubtotal: ${order[4] - order[7]:.2f}\nShipping: ${order[7]:.2f}\nTotal: ${order[4]:.2f}\n\nWe will email you tracking information soon."
+        # (Add this just before send_email)
+        # Calculate Totals first
+        email_body += f"\nSubtotal: ${order[4] - order[7]:.2f}\nShipping: ${order[7]:.2f}\nTotal: ${order[4]:.2f}\n"
+
+        # Then add the PDF link and closing message at the bottom
+        email_body += f"\nYou can download your PDF invoice here: https://muokacommercebiz.com/invoice/{order_id}"
+        email_body += f"\n\nWe will email you tracking information soon.\nThank you for shopping with Muoka Commerce!"
         
         conn.close()
         send_email(order[2], f"Your Muoka Commerce Receipt (Order #{order_id})", email_body)
@@ -806,6 +816,75 @@ def sitemap():
     xml += '</urlset>'
     
     return Response(xml, mimetype='application/xml')
+
+@app.route('/invoice/<int:order_id>')
+def download_invoice(order_id):
+    conn = get_db_connection()
+    order = conn.execute('SELECT * FROM orders WHERE id = ?', (order_id,)).fetchone()
+    items = conn.execute('SELECT * FROM order_items WHERE order_id = ?', (order_id,)).fetchall()
+    
+    if not order:
+        conn.close()
+        return "Order not found", 404
+        
+    # Create PDF
+    pdf = FPDF()
+    pdf.add_page()
+    
+    # Header
+    pdf.set_font("Arial", 'B', 20)
+    pdf.cell(200, 10, txt="Muoka Commerce", ln=True, align='C')
+    pdf.set_font("Arial", size=12)
+    pdf.cell(200, 10, txt=f"Invoice #: {order[0]}", ln=True, align='C')
+    pdf.cell(200, 10, txt=f"Date: {order[5]}", ln=True, align='C')
+    pdf.ln(10) # Line break
+    
+    # Customer Details
+    pdf.set_font("Arial", 'B', 12)
+    pdf.cell(100, 10, txt="Billed To:", ln=True)
+    pdf.set_font("Arial", size=12)
+    pdf.cell(100, 10, txt=f"Name: {order[1]}", ln=True)
+    pdf.cell(100, 10, txt=f"Phone: {order[9] if len(order) > 9 else 'N/A'}", ln=True)
+    pdf.cell(100, 10, txt=f"Address: {order[3]}", ln=True)
+    pdf.ln(10)
+    
+    # Table Header
+    pdf.set_font("Arial", 'B', 12)
+    pdf.cell(80, 10, txt="Item", border=1)
+    pdf.cell(30, 10, txt="Qty", border=1, align='C')
+    pdf.cell(40, 10, txt="Price", border=1, align='C')
+    pdf.cell(40, 10, txt="Total", border=1, align='C')
+    pdf.ln()
+    
+    # Table Items
+    pdf.set_font("Arial", size=12)
+    for item in items:
+        product = conn.execute('SELECT name FROM products WHERE id = ?', (item[2],)).fetchone()
+        p_name = product[0] if product else "Item"
+        qty = item[3]
+        price = item[4]
+        total = qty * price
+        
+        pdf.cell(80, 10, txt=p_name[:30], border=1)
+        pdf.cell(30, 10, txt=str(qty), border=1, align='C')
+        pdf.cell(40, 10, txt=f"${price:.2f}", border=1, align='C')
+        pdf.cell(40, 10, txt=f"${total:.2f}", border=1, align='C')
+        pdf.ln()
+
+    pdf.ln(10)
+    pdf.set_font("Arial", 'B', 14)
+    pdf.cell(150, 10, txt="Grand Total:", align='R')
+    pdf.cell(40, 10, txt=f"${order[4]:.2f}", align='C')
+    
+    conn.close()
+    
+    # Output the PDF to the browser as a download
+    pdf_output = pdf.output(dest='S').encode('latin-1')
+    response = make_response(pdf_output)
+    response.headers['Content-Type'] = 'application/pdf'
+    response.headers['Content-Disposition'] = f'attachment; filename=Invoice_{order_id}.pdf'
+    return response
+
 @app.errorhandler(404)
 def page_not_found(e):
     return render_template('404.html'), 404
