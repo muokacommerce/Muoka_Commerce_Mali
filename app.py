@@ -493,6 +493,7 @@ def checkout():
         name = request.form['name']
         email = request.form['email']
         address = request.form['address']
+        phone = request.form['phone']  # <-- ADD THIS LINE
         now = datetime.now().strftime("%Y-%m-%d %H:%M")
         
         shipping_zone = request.form.get('shipping_zone', '5')
@@ -844,7 +845,7 @@ def download_invoice(order_id):
     pdf.cell(100, 10, txt="Billed To:", ln=True)
     pdf.set_font("Arial", size=12)
     pdf.cell(100, 10, txt=f"Name: {order[1]}", ln=True)
-    pdf.cell(100, 10, txt=f"Phone: {order[9] if len(order) > 9 else 'N/A'}", ln=True)
+    pdf.cell(100, 10, txt=f"Phone: {order[11] if len(order) > 11 else 'N/A'}", ln=True)
     pdf.cell(100, 10, txt=f"Address: {order[3]}", ln=True)
     pdf.ln(10)
     
