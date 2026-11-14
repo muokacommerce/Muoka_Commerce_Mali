@@ -866,7 +866,9 @@ def download_invoice(order_id):
         price = item[4]
         total = qty * price
         
-        pdf.cell(80, 10, txt=p_name[:30], border=1)
+        # Keep only standard English characters to prevent PDF crashes
+        safe_name = p_name.encode('ascii', 'ignore').decode('ascii')
+        pdf.cell(80, 10, txt=safe_name[:30], border=1)
         pdf.cell(30, 10, txt=str(qty), border=1, align='C')
         pdf.cell(40, 10, txt=f"${price:.2f}", border=1, align='C')
         pdf.cell(40, 10, txt=f"${total:.2f}", border=1, align='C')
@@ -880,7 +882,12 @@ def download_invoice(order_id):
     conn.close()
     
     # Output the PDF to the browser as a download
-    pdf_output = pdf.output(dest='S').encode('latin-1')
+    # Output the PDF to the browser as a download
+    pdf_output = pdf.output(dest='S')
+    # Ensure it's a bytes object (fpdf2 returns a bytearray in newer versions)
+    if not isinstance(pdf_output, bytes):
+    pdf_output = bytes(pdf_output)
+    
     response = make_response(pdf_output)
     response.headers['Content-Type'] = 'application/pdf'
     response.headers['Content-Disposition'] = f'attachment; filename=Invoice_{order_id}.pdf'
