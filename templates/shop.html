@@ -65,6 +65,9 @@
                         <a href="/delete_product/{{ product[0] }}" class="btn btn-danger w-100 mb-2" onclick="return confirm('Are you sure you want to delete this product?');">Delete Product</a>
                     {% endif %}
 
+                    <!-- Add to Wishlist Button -->
+                    <a href="/add_to_wishlist/{{ product[0] }}" class="btn btn-outline-danger mt-2 w-100 mb-2">❤️ Add to Wishlist</a>
+
                     <!-- View Details (Always visible) -->
                     <a href="/product/{{ product[0] }}" class="btn btn-outline-secondary mt-2 w-100 mb-2">View Details</a>
 

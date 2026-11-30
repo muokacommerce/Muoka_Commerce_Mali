@@ -448,6 +448,42 @@ def remove_from_cart(id):
         session.modified = True
     return redirect('/cart')
 
+# --- WISHLIST ROUTES ---
+@app.route('/add_to_wishlist/<int:id>')
+def add_to_wishlist(id):
+    wishlist = session.get('wishlist', [])
+    if id not in wishlist:
+        wishlist.append(id)
+        session['wishlist'] = wishlist
+        flash('Item added to your Wishlist!', 'success')
+    else:
+        flash('Item is already in your Wishlist.', 'info')
+    return redirect(request.referrer or '/shop')
+
+@app.route('/wishlist')
+def view_wishlist():
+    wishlist = session.get('wishlist', [])
+    products = []
+    
+    if wishlist:
+        conn = get_db_connection()
+        # Create a dynamic query to fetch all items in the wishlist
+        placeholders = ','.join('?' * len(wishlist))
+        query = f'SELECT * FROM products WHERE id IN ({placeholders})'
+        products = conn.execute(query, tuple(wishlist)).fetchall()
+        conn.close()
+        
+    return render_template('wishlist.html', products=products)
+
+@app.route('/remove_from_wishlist/<int:id>')
+def remove_from_wishlist(id):
+    wishlist = session.get('wishlist', [])
+    if id in wishlist:
+        wishlist.remove(id)
+        session['wishlist'] = wishlist
+        flash('Item removed from Wishlist.', 'info')
+    return redirect('/wishlist')
+
 @app.route('/apply_coupon', methods=['POST'])
 def apply_coupon():
     code = request.form['coupon_code'].strip().upper()
