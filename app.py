@@ -700,6 +700,50 @@ def admin_orders():
                            total_orders=total_orders, 
                            low_stock_count=low_stock_count)
 
+@app.route('/admin/coupons')
+def admin_coupons():
+    if not session.get('logged_in'):
+        return redirect('/login')
+        
+    conn = get_db_connection()
+    coupons = conn.execute('SELECT * FROM coupons ORDER BY id DESC').fetchall()
+    conn.close()
+    
+    return render_template('admin_coupons.html', coupons=coupons)
+
+@app.route('/admin/add_coupon', methods=['POST'])
+def add_coupon():
+    if not session.get('logged_in'):
+        return redirect('/login')
+        
+    code = request.form['code'].strip().upper()
+    discount = float(request.form['discount'])
+    
+    conn = get_db_connection()
+    try:
+        conn.execute('INSERT INTO coupons (code, discount_percentage) VALUES (?, ?)', (code, discount))
+        conn.commit()
+        flash(f'Coupon {code} created successfully!', 'success')
+    except sqlite3.IntegrityError:
+        flash(f'Coupon {code} already exists!', 'danger')
+    finally:
+        conn.close()
+        
+    return redirect('/admin/coupons')
+
+@app.route('/admin/delete_coupon/<int:id>')
+def delete_coupon(id):
+    if not session.get('logged_in'):
+        return redirect('/login')
+        
+    conn = get_db_connection()
+    conn.execute('DELETE FROM coupons WHERE id = ?', (id,))
+    conn.commit()
+    conn.close()
+    flash('Coupon deleted.', 'info')
+    
+    return redirect('/admin/coupons')
+
 @app.route('/admin/subscribers')
 def admin_subscribers():
     if not session.get('logged_in'):
