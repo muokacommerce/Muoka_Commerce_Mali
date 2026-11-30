@@ -391,13 +391,20 @@ def product_detail(id):
         
     # 5. Fetch reviews
     reviews = conn.execute('SELECT * FROM reviews WHERE product_id = ? ORDER BY id DESC', (id,)).fetchall()
-    
+
+    # Fetch related products (same category, excluding current product)
+    related_products = conn.execute(
+        'SELECT * FROM products WHERE category = ? AND id != ? ORDER BY RANDOM() LIMIT 3', 
+        (product[6], id)
+    ).fetchall()
+
     # 6. Calculate average rating
     avg_rating = conn.execute('SELECT AVG(rating) FROM reviews WHERE product_id = ?', (id,)).fetchone()[0]
     
     conn.close()
     
-    return render_template('product_detail.html', product=product, reviews=reviews, avg_rating=avg_rating, image_list=image_list)
+    return render_template('product_detail.html', product=product, reviews=reviews, avg_rating=avg_rating, image_list=image_list, related_products=related_products)
+    
 
 @app.route('/add_to_cart/<int:id>')
 def add_to_cart(id):
