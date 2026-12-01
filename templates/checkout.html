@@ -28,8 +28,8 @@
                 <div class="mb-3">
                     <label>Shipping Region</label>
                     <select name="shipping_zone" id="shipping_zone" class="form-select" required onchange="updateTotal()">
-                        <option value="5">Local (UAE) - $5.00</option>
-                        <option value="15">International - $15.00</option>
+                        <option value="2000">Local (MALI) - 2,000 CFA</option>
+                        <option value="15000">International - 15,000 CFA</option>
                     </select>
                 </div>
                 <button type="submit" class="btn btn-success w-100">Place Order (Pay Later)</button>
@@ -58,12 +58,12 @@
                 <li class="list-group-item d-flex justify-content-between">
                     <span class="text-muted">Shipping</span>
                     <!-- Added ID here -->
-                    <span class="text-muted" id="shipping_display">$5.00</span>
+                    <span class="text-muted" id="shipping_display">2,000 CFA</span>
                 </li>
                 <li class="list-group-item d-flex justify-content-between">
-                    <span class="fw-bold">Total (USD)</span>
+                    <span class="fw-bold">Total (CFA)</span>
                     <!-- Added ID here -->
-                    <strong id="final_total">${{ "%.2f"|format(total_price + 5.00) }}</strong>
+                    <strong id="final_total">CFA{{ "%.0f"|format(total_price + 2000) }}</strong>
                 </li>
             </ul>
         </div>
@@ -78,10 +78,10 @@
         let newTotal = baseTotal + shipping;
 
         // Update the Shipping line
-        document.getElementById('shipping_display').innerText = "$" + shipping.toFixed(2);
+        document.getElementById('shipping_display').innerText = "CFA" + shipping.toFixed(0);
         
         // Update the Total line
-        document.getElementById('final_total').innerText = "$" + newTotal.toFixed(2);
+        document.getElementById('final_total').innerText = "CFA" + newTotal.toFixed(0);
     }
     
     // Run this once when the page loads to make sure everything matches

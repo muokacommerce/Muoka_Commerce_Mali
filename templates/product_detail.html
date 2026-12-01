@@ -32,13 +32,13 @@
         {% if product[7] and product[7] > product[3] %}
           <div class="mb-3">
              <span class="badge bg-danger mb-2">SALE</span>
-             <h4 class="text-muted text-decoration-line-through mb-0">${{ "%.2f"|format(product[7]) }}</h4>
-             <h3 class="text-danger mb-0">${{ "%.2f"|format(product[3]) }}</h3>
+             <h4 class="text-muted text-decoration-line-through mb-0">CFA{{ "%.0f"|format(product[7]) }}</h4>
+             <h3 class="text-danger mb-0">CFA{{ "%.0f"|format(product[3]) }}</h3>
           </div>
         {% else %}
-           <h3 class="text-primary mb-3">${{ "%.2f"|format(product[3]) }}</h3>
+           <h3 class="text-primary mb-3">CFA{{ "%.0f"|format(product[3]) }}</h3>
         {% endif %}
-           <h3 class="text-primary mb-3">${{ "%.2f"|format(product[3]) }}</h3>
+           <h3 class="text-primary mb-3">CFA{{ "%.0f"|format(product[3]) }}</h3>
            <p class="lead">{{ product[2] }}</p>
            <p class="text-muted"><small>In Stock: {{ product[5] }}</small></p>
         
@@ -118,7 +118,7 @@
                 {% endif %}
                 <div class="card-body d-flex flex-column text-center">
                     <h5 class="card-title">{{ rel[1] }}</h5>
-                    <h4 class="text-primary mt-auto">${{ "%.2f"|format(rel[3]) }}</h4>
+                    <h4 class="text-primary mt-auto">CFA{{ "%.0f"|format(rel[3]) }}</h4>
                     <a href="/product/{{ rel[0] }}" class="btn btn-outline-secondary btn-sm mt-3">View Product</a>
                 </div>
             </div>

@@ -541,7 +541,7 @@ def checkout():
         phone = request.form['phone']  # <-- ADD THIS LINE
         now = datetime.now().strftime("%Y-%m-%d %H:%M")
         
-        shipping_zone = request.form.get('shipping_zone', '5')
+        shipping_zone = request.form.get('shipping_zone', '2000')
         shipping_cost = float(shipping_zone)
         grand_total = total_price + shipping_cost
         
@@ -572,18 +572,18 @@ def checkout():
                 discounted_price = item['price'] * discount_multiplier
                 line_items.append({
                     'price_data': {
-                        'currency': 'usd',
+                        'currency': 'xof',
                         'product_data': {'name': item['name']},
-                        'unit_amount': int(discounted_price * 100),
+                        'unit_amount': int(discounted_price ),
                     },
                     'quantity': item['quantity'],
                 })
 
             line_items.append({
                 'price_data': {
-                    'currency': 'usd',
+                    'currency': 'xof',
                     'product_data': {'name': f'Shipping ({shipping_zone})'},
-                    'unit_amount': int(shipping_cost * 100),
+                    'unit_amount': int(shipping_cost ),
                 },
                 'quantity': 1,
             })

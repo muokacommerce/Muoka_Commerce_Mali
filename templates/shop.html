@@ -53,11 +53,11 @@
                    {% if product[7] and product[7] > product[3] %}
                     <div class="mb-2">
                       <span class="badge bg-danger me-1">SALE</span>
-                      <span class="text-muted text-decoration-line-through me-2">${{ "%.2f"|format(product[7]) }}</span>
-                      <h4 class="text-primary d-inline mb-0">${{ "%.2f"|format(product[3]) }}</h4>
+                      <span class="text-muted text-decoration-line-through me-2">CFA{{ "%.0f"|format(product[7]) }}</span>
+                      <h4 class="text-primary d-inline mb-0">CFA{{ "%.0f"|format(product[3]) }}</h4>
                     </div>
                    {% else %}
-                      <h4 class="text-primary mb-2">${{ "%.2f"|format(product[3]) }}</h4>
+                      <h4 class="text-primary mb-2">CFA{{ "%.0f"|format(product[3]) }}</h4>
                    {% endif %}
                     <p class="text-muted mb-2"><small>In Stock: {{ product[5] }}</small></p>
                     <!-- Admin Buttons (Always visible if logged in) -->
