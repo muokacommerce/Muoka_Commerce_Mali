@@ -1013,6 +1013,18 @@ def download_invoice(order_id):
 def page_not_found(e):
     return render_template('404.html'), 404
 
+@app.route('/force-profile-db-fix')
+def force_profile_db_fix():
+    conn = get_db_connection()
+    try:
+        conn.execute('ALTER TABLE users ADD COLUMN phone TEXT')
+        conn.execute('ALTER TABLE users ADD COLUMN address TEXT')
+        conn.commit()
+        return "Success! Profile columns added to the live database."
+    except Exception as e:
+        return f"Error (or columns already exist): {e}"
+    finally:
+        conn.close()
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
