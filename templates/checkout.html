@@ -65,10 +65,10 @@
         </div>
     </div>
 </div>
-
+<div id="checkout-data" data-total="{{ total_price }}"></div>
 <script>
     function updateTotal() {
-        let baseTotal = {{ total_price | tojson }};
+        let baseTotal = parseFloat(document.getElementById('checkout-data').dataset.total);
         let select = document.getElementById('shipping_zone');
         let shipping = parseFloat(select.value);
         let newTotal = baseTotal + shipping;

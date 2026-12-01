@@ -595,18 +595,20 @@ def checkout():
                 cancel_url=url_for('checkout_cancel', _external=True),
             )
             return redirect(checkout_session.url, code=303)
-            
+
         except Exception as e:
             conn.close()
             print(f"CHECKOUT DATABASE ERROR: {str(e)}")
             return f"An error occurred: {str(e)}", 500
-            # Fetch user details to pre-fill form
-            user_details = None
-            if 'customer_id' in session:
-                user_details = conn.execute('SELECT name, phone, address FROM users WHERE email = ?', (session['customer_id'],)).fetchone()    
+
+    # --- GET REQUEST LOGIC (Must be outside the POST block!) ---
+    # Fetch user details to pre-fill form
+    user_details = None
+    if 'customer_id' in session:
+        user_details = conn.execute('SELECT name, phone, address FROM users WHERE email = ?', (session['customer_id'],)).fetchone()
+
     conn.close()
-    return render_template('checkout.html', cart_items=cart_items, total_price=total_price, user_details=user_details)
-    
+    return render_template('checkout.html', cart_items=cart_items, total_price=total_price, user_details=user_details)    
 
 @app.route('/checkout/success')
 def checkout_success():
