@@ -7,15 +7,15 @@
             <form method="POST">
                 <div class="mb-3">
                     <label>Full Name</label>
-                    <input type="text" name="name" class="form-control" required>
+                    <input type="text" name="name" class="form-control" value="{{ user_details[0] if user_details else '' }}" required>
                 </div>
                 <div class="mb-3">
                     <label>Phone Number</label>
-                    <input type="tel" name="phone" class="form-control" placeholder="+971 50 123 4567" required>
+                    <input type="tel" name="phone" class="form-control" value="{{ user_details[1] if user_details and user_details[1] else '' }}" required>
                 </div>
                  <div class="mb-3">
                     <label>Email Address</label>
-                    <input type="email" name="email" class="form-control" required>
+                   <textarea name="address" class="form-control" rows="3" required>{{ user_details[2] if user_details and user_details[2] else '' }}</textarea>
                 </div>
                 <div class="mb-3">
                     <label>Shipping Address</label>

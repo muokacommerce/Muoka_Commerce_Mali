@@ -61,6 +61,7 @@ def init_db():
         'ALTER TABLE products ADD COLUMN category TEXT DEFAULT "General"',
         'ALTER TABLE products ADD COLUMN original_price REAL',
         'ALTER TABLE orders ADD COLUMN phone TEXT'
+        'ALTER TABLE users ADD COLUMN address TEXT',
     ]
     for sql in migrations:
         try:
@@ -599,9 +600,13 @@ def checkout():
             conn.close()
             print(f"CHECKOUT DATABASE ERROR: {str(e)}")
             return f"An error occurred: {str(e)}", 500
-            
+            # Fetch user details to pre-fill form
+            user_details = None
+            if 'customer_id' in session:
+                user_details = conn.execute('SELECT name, phone, address FROM users WHERE email = ?', (session['customer_id'],)).fetchone()    
     conn.close()
-    return render_template('checkout.html', cart_items=cart_items, total_price=total_price)
+    return render_template('checkout.html', cart_items=cart_items, total_price=total_price, user_details=user_details)
+    
 
 @app.route('/checkout/success')
 def checkout_success():
@@ -836,6 +841,27 @@ def my_orders():
     orders = conn.execute('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC', (user[0],)).fetchall()
     conn.close()
     return render_template('my_orders.html', orders=orders, user_name=user[1])
+
+@app.route('/profile', methods=['GET', 'POST'])
+def profile():
+    if 'customer_id' not in session:
+        return redirect('/customer_login')
+        
+    conn = get_db_connection()
+    user = conn.execute('SELECT * FROM users WHERE email = ?', (session['customer_id'],)).fetchone()
+    
+    if request.method == 'POST':
+        phone = request.form.get('phone', '')
+        address = request.form.get('address', '')
+        
+        conn.execute('UPDATE users SET phone = ?, address = ? WHERE id = ?', (phone, address, user[0]))
+        conn.commit()
+        flash('Your profile has been updated successfully!', 'success')
+        conn.close()
+        return redirect('/profile')
+        
+    conn.close()
+    return render_template('profile.html', user=user)
 
 # --- OTHER ROUTES ---
 @app.route('/about')

@@ -86,6 +86,7 @@
                    <!-- If logged in as CUSTOMER, show Customer links -->
                    {% elif session.get('customer_id') %}
                    <a class="nav-link text-success" href="/my_orders">My Orders</a>
+                   <a class="nav-link text-success" href="/profile">My Profile</a>
                    <a class="nav-link text-danger" href="/customer_logout">Logout</a>
     
                    <!-- If not logged in at all, show Customer Login -->
