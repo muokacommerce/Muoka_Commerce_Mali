@@ -13,13 +13,17 @@
                     <label>Phone Number</label>
                     <input type="tel" name="phone" class="form-control" value="{{ user_details[1] if user_details and user_details[1] else '' }}" required>
                 </div>
-                 <div class="mb-3">
+                
+                <div class="mb-3">
                     <label>Email Address</label>
-                   <textarea name="address" class="form-control" rows="3" required>{{ user_details[2] if user_details and user_details[2] else '' }}</textarea>
+                    <!-- This must be an input type="email", not a textarea -->
+                    <input type="email" name="email" class="form-control" value="{{ session.get('customer_id') if session.get('customer_id') else '' }}" required>
                 </div>
+                
                 <div class="mb-3">
                     <label>Shipping Address</label>
-                    <textarea name="address" class="form-control" rows="3" required></textarea>
+                    <!-- This is where user_details[2] belongs -->
+                    <textarea name="address" class="form-control" rows="3" required>{{ user_details[2] if user_details and user_details[2] else '' }}</textarea>
                 </div>
                 <div class="mb-3">
                     <label>Shipping Region</label>
