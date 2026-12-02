@@ -17,7 +17,7 @@ app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'a-fallback-key-for-local')
 
 # Stripe Setup
-stripe.api_key = os.environ.get('STRIPE_SECRET_KEY')
+#stripe.api_key = os.environ.get('STRIPE_SECRET_KEY')
 
 # --- CLOUD STORAGE LOGIC ---
 DATA_DIR = os.environ.get('DATA_DIR', os.getcwd())
