@@ -4,6 +4,7 @@ from io import BytesIO
 from PIL import Image
 from flask import Flask, render_template, request, redirect, session, url_for, send_from_directory, Response, flash
 import sqlite3
+import stripe
 from datetime import datetime
 import os
 from werkzeug.utils import secure_filename
@@ -13,6 +14,7 @@ from cinetpay import Client, Config, Credential, Currencies, Languages, Channels
 from werkzeug.security import generate_password_hash, check_password_hash
 from dotenv import load_dotenv
 load_dotenv()
+stripe.api_key = os.environ.get('STRIPE_SECRET_KEY')
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'a-fallback-key-for-local')
 
@@ -574,39 +576,6 @@ def checkout():
             conn.commit()
             conn.close()
 
-
-        # 2. INITIALIZE CINETPAY
-        # (Make sure you have imported the cinetpay library and initialized the client at the top of app.py)
-        cp_order = Order(
-            id=str(order_id), # Unique transaction ID
-            amount=int(grand_total), # CinetPay XOF uses whole numbers (no decimals)
-            currency=Currencies.XOF,
-            description=f"Commande #{order_id} - Muoka Commerce SARL",
-            notify_url=url_for('cinetpay_webhook', _external=True),
-            return_url=url_for('checkout_success', _external=True) + f'?order_id={order_id}',
-            customer=Customer(
-                customer_id=str(user_id) if user_id else "guest",
-                customer_email=email,
-                customer_phone_number=phone,
-                customer_name=name,
-                customer_surname="Client" 
-            )
-        )
-
-        # 3. CREATE SESSION AND REDIRECT
-        response = cinetpay_client.initialize_transaction(cp_order)
-        
-        # Redirect the customer to the CinetPay payment page
-        return redirect(response['data']['payment_url'])
-        
-    except Exception as e:
-        # If anything fails, catch the error
-        try:
-            conn.close() # Ensure connection is closed if it failed before commit
-        except:
-            pass
-        print(f"CHECKOUT ERROR: {str(e)}")
-        return f"An error occurred: {str(e)}", 500
             # Apply discount multiplier if coupon exists
             discount_multiplier = 1.0
             if session.get('discount_percentage'):
@@ -642,8 +611,11 @@ def checkout():
             return redirect(checkout_session.url, code=303)
 
         except Exception as e:
-            conn.close()
-            print(f"CHECKOUT DATABASE ERROR: {str(e)}")
+            try:
+                conn.close()
+            except Exception:
+                pass
+            print(f"CHECKOUT ERROR: {str(e)}")
             return f"An error occurred: {str(e)}", 500
 
     # --- GET REQUEST LOGIC (Must be outside the POST block!) ---
