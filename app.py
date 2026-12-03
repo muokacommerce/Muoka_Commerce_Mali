@@ -9,15 +9,27 @@ import os
 from werkzeug.utils import secure_filename
 import smtplib
 from email.mime.text import MIMEText
-import stripe
+from cinetpay import Client, Config, Credential, Currencies, Languages, Channels, Order, Customer
 from werkzeug.security import generate_password_hash, check_password_hash
 from dotenv import load_dotenv
 load_dotenv()
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'a-fallback-key-for-local')
 
-# Stripe Setup
-stripe.api_key = os.environ.get('STRIPE_SECRET_KEY')
+
+# Initialize CinetPay Client
+cinetpay_config = Config(
+    currencies=Currencies.XOF,
+    languages=Languages.FR,
+    channels=Channels.ALL, # Allows Orange Money, Moov, etc.
+    lock_phone_number=True,
+    raise_on_error=False,
+    credentials=Credential(
+        apikey=os.environ.get('CINETPAY_APIKEY'),
+        site_id=os.environ.get('CINETPAY_SITE_ID')
+    )
+)
+cinetpay_client = Client(configs=cinetpay_config)
 
 # --- CLOUD STORAGE LOGIC ---
 DATA_DIR = os.environ.get('DATA_DIR', os.getcwd())
@@ -60,7 +72,7 @@ def init_db():
         'ALTER TABLE orders ADD COLUMN tracking_number TEXT',
         'ALTER TABLE products ADD COLUMN category TEXT DEFAULT "General"',
         'ALTER TABLE products ADD COLUMN original_price REAL',
-        'ALTER TABLE orders ADD COLUMN phone TEXT'
+        'ALTER TABLE orders ADD COLUMN phone TEXT',
         'ALTER TABLE users ADD COLUMN address TEXT',
     ]
     for sql in migrations:
@@ -561,7 +573,40 @@ def checkout():
                              (order_id, item['id'], item['quantity'], item['price']))
             conn.commit()
             conn.close()
-            
+
+
+        # 2. INITIALIZE CINETPAY
+        # (Make sure you have imported the cinetpay library and initialized the client at the top of app.py)
+        cp_order = Order(
+            id=str(order_id), # Unique transaction ID
+            amount=int(grand_total), # CinetPay XOF uses whole numbers (no decimals)
+            currency=Currencies.XOF,
+            description=f"Commande #{order_id} - Muoka Commerce SARL",
+            notify_url=url_for('cinetpay_webhook', _external=True),
+            return_url=url_for('checkout_success', _external=True) + f'?order_id={order_id}',
+            customer=Customer(
+                customer_id=str(user_id) if user_id else "guest",
+                customer_email=email,
+                customer_phone_number=phone,
+                customer_name=name,
+                customer_surname="Client" 
+            )
+        )
+
+        # 3. CREATE SESSION AND REDIRECT
+        response = cinetpay_client.initialize_transaction(cp_order)
+        
+        # Redirect the customer to the CinetPay payment page
+        return redirect(response['data']['payment_url'])
+        
+    except Exception as e:
+        # If anything fails, catch the error
+        try:
+            conn.close() # Ensure connection is closed if it failed before commit
+        except:
+            pass
+        print(f"CHECKOUT ERROR: {str(e)}")
+        return f"An error occurred: {str(e)}", 500
             # Apply discount multiplier if coupon exists
             discount_multiplier = 1.0
             if session.get('discount_percentage'):
@@ -1008,6 +1053,42 @@ def download_invoice(order_id):
     response.headers['Content-Type'] = 'application/pdf'
     response.headers['Content-Disposition'] = f'attachment; filename=Invoice_{order_id}.pdf'
     return response
+
+@app.route('/cinetpay-webhook', methods=['POST', 'GET'])
+def cinetpay_webhook():
+    # CinetPay sends data as form-data
+    transaction_id = request.form.get('cpm_trans_id')
+    
+    if not transaction_id:
+        return "No transaction ID", 400
+
+    # CRITICAL: Do not trust the webhook data alone. Verify with CinetPay API.
+    try:
+        # Check transaction status directly with CinetPay
+        status_response = cinetpay_client.check_transaction(transaction_id)
+        
+        # CinetPay returns 'ACCEPTED' for successful payments
+        if status_response.get('data', {}).get('status') == 'ACCEPTED':
+            conn = get_db_connection()
+            
+            # Update the order status to Paid
+            conn.execute('UPDATE orders SET status = "Paid" WHERE id = ?', (transaction_id,))
+            
+            # Deduct stock (Copy your existing stock deduction logic here)
+            # ...
+            
+            conn.commit()
+            conn.close()
+            
+            return "Payment verified and order updated", 200
+            
+        else:
+            # Payment failed or is pending
+            return "Payment not accepted", 400
+            
+    except Exception as e:
+        print(f"Webhook verification failed: {e}")
+        return "Verification failed", 500
 
 @app.errorhandler(404)
 def page_not_found(e):
