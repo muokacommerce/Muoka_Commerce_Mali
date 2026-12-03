@@ -4,7 +4,6 @@ from io import BytesIO
 from PIL import Image
 from flask import Flask, render_template, request, redirect, session, url_for, send_from_directory, Response, flash
 import sqlite3
-import stripe
 from datetime import datetime
 import os
 from werkzeug.utils import secure_filename
@@ -14,7 +13,6 @@ from cinetpay import Client, Config, Credential, Currencies, Languages, Channels
 from werkzeug.security import generate_password_hash, check_password_hash
 from dotenv import load_dotenv
 load_dotenv()
-stripe.api_key = os.environ.get('STRIPE_SECRET_KEY')
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'a-fallback-key-for-local')
 
@@ -602,13 +600,13 @@ def checkout():
                 'quantity': 1,
             })
 
-            checkout_session = stripe.checkout.Session.create(
-                line_items=line_items,
-                mode='payment',
-                success_url=url_for('checkout_success', _external=True) + f'?order_id={order_id}',
-                cancel_url=url_for('checkout_cancel', _external=True),
-            )
-            return redirect(checkout_session.url, code=303)
+            # checkout_session = stripe.checkout.Session.create(
+            #     line_items=line_items,
+            #     mode='payment',
+            #     success_url=url_for('checkout_success', _external=True) + f'?order_id={order_id}',
+            #     cancel_url=url_for('checkout_cancel', _external=True),
+            # )
+            # return redirect(checkout_session.url, code=303)
 
         except Exception as e:
             try:
